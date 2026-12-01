@@ -7,7 +7,9 @@
 
         cd ~/<APP_DIR> && bash deploy/deploy.sh
 
-    and shows the remote output as it comes. Values come from the parameters
+    and shows the remote output as it comes. Exit code 3 means deploy.sh
+    rolled the code back because the cron line or the scheduler heartbeat
+    failed. Values come from the parameters
     or from .cpanel-deploy.conf at the repository root (KEY=value, no secrets,
     gitignored; template: deploy/cpanel-deploy.conf.example). SSH key
     authentication only (BatchMode=yes): it never asks for or stores a
@@ -106,6 +108,10 @@ $code = $LASTEXITCODE
 
 if ($code -eq 0) {
     Write-Host 'Deploy finished successfully.' -ForegroundColor Green
+} elseif ($code -eq 3) {
+    # deploy.sh exits with 3 after rolling the code back (cron line or heartbeat).
+    Write-Host 'DEPLOY ROLLED BACK: the cron line or the scheduler heartbeat failed, so the server runs the previous commit again.' -ForegroundColor Red
+    Write-Host 'Migrations of this deploy stay applied. Read the ERROR above and docs/despliegue.md section 10 before trying again.' -ForegroundColor Red
 } else {
     Write-Host "The deploy failed (exit code $code). Read the error above before trying again." -ForegroundColor Red
 }
