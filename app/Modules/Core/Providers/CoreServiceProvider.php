@@ -49,6 +49,7 @@ use Illuminate\Foundation\Http\Kernel as FoundationHttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
 
 /**
  * Core: shared kernel: Microsoft sign-in, roles and permissions, active
@@ -159,6 +160,17 @@ final class CoreServiceProvider extends ModuleServiceProvider
             ->dailyAt('02:30')
             ->timezone(VerifyAuditChainCommand::TIMEZONE)
             ->withoutOverlapping(60);
+
+        // Heartbeat: after a deploy, deploy/deploy.sh waits for this file to
+        // prove that the cron line runs the scheduler of the new code. It is
+        // storage/app itself, not the local disk (storage/app/private).
+        $schedule->call(static function (): void {
+            if (file_put_contents(storage_path('app/scheduler-heartbeat'), now()->toIso8601String(), LOCK_EX) === false) {
+                throw new RuntimeException('Could not write the scheduler heartbeat.');
+            }
+        })
+            ->everyMinute()
+            ->name('core:latido');
     }
 
     /**
