@@ -203,15 +203,25 @@ cd ~/gestor-cartera && PHP=<php-8.3> bash deploy/deploy.sh
 
 ## 10. Cron (obligatorio)
 
-- [ ] En cPanel › Cron Jobs, programa **Once Per Minute** con este comando:
+El despliegue escribe y comprueba la línea del cron. No la agregues a mano en cPanel › Cron Jobs.
+
+- **Línea esperada** (la misma que declara la ficha de la oficina):
 
   ```text
-  cd ~/gestor-cartera && <php-8.3> artisan schedule:run >> /dev/null 2>&1
+  * * * * * cd ~/gestor-cartera && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1 # oficina:gestor-cartera
   ```
 
-- [ ] Correrlo una vez en la terminal no lo deja programado: tiene que quedar en Cron Jobs. Ese minuto a minuto también vacía la cola (`queue:work --stop-when-empty`, `docs/arquitectura.md` §10).
-- [ ] `crontab -l` muestra la línea y `<php-8.3> artisan schedule:list` lista las tareas.
-- [ ] La app no tiene una señal de vida del scheduler. Para confirmar que corre, cambia el primer día `/dev/null` por `storage/logs/cron.log` y revisa que el archivo crezca cada minuto. Después vuelve a `/dev/null` y borra ese archivo.
+- **Dueño por marca.** El crontab de la cuenta lo comparten Bases SAP, Gestor de Cartera, Panel, Agente RYR y Firmas. La app solo agrega o cambia la línea que termina en `# oficina:gestor-cartera`. Una línea sin marca que corre `schedule:run` en `~/gestor-cartera`, como la que se agregó a mano, se adopta una vez en su mismo lugar, en vez de duplicarla: una línea doble corre el programador dos veces. Las demás líneas no se tocan.
+- **Paso automático.** Después de levantar el sitio, `deploy/deploy.sh` corre `deploy/asegurar-cron.sh`:
+  - Antes de cambiar algo, guarda el crontab completo en `~/respaldos/crontab/AAAA-MM-DD_HHMMSS_gestor-cartera.txt` (carpeta 700, archivos 600). Conserva los últimos 30 respaldos de esta oficina.
+  - Si la línea ya está igual, no escribe nada.
+  - Después de escribir, comprueba que las demás líneas quedaron idénticas y en el mismo orden. Si no, restaura el respaldo y el despliegue falla.
+  - Un candado (`flock` sobre `~/respaldos/crontab/.lock`) hace que otro despliegue espere hasta 120 segundos.
+- **`PHP` es obligatorio y absoluto**, en `.cpanel-deploy.conf` (paso 12) o al correr `deploy.sh`, porque la línea usa ese binario. Con `php` a secas, el despliegue se detiene antes de cambiar nada.
+- **Señal de vida.** La tarea `core:latido` escribe la hora cada minuto en `storage/app/scheduler-heartbeat`. Después del paso del cron, el despliegue espera hasta 150 segundos a que el programador la escriba con el sitio ya arriba.
+- **Vuelta atrás automática.** Si el paso del cron o la señal de vida fallan, el despliegue vuelve el código al commit anterior (`git reset --hard`, `composer install`, `artisan optimize`), deja el sitio arriba y termina con el código 3. `deploy-remoto.ps1` lo anuncia en rojo. Las migraciones solo van hacia adelante: las que corrió ese despliegue quedan aplicadas.
+- El minuto a minuto también vacía la cola (`queue:work --stop-when-empty`, `docs/arquitectura.md` §10).
+- [ ] Para revisarlo a mano: `crontab -l` muestra la línea una sola vez, `<php-8.3> artisan schedule:list` lista `core:latido` y `stat -c %y storage/app/scheduler-heartbeat` cambia cada minuto.
 
 ## 11. Comprobaciones finales
 
@@ -244,16 +254,16 @@ Si algo sale distinto, revisa `docs/arquitectura.md` §16 («Si algo sale distin
 
 En el PC, una sola vez:
 
-- [ ] Copia `deploy/cpanel-deploy.conf.example` como `.cpanel-deploy.conf` en la raíz del repositorio (Git lo ignora). Deja `SSH_HOST=cartera-cpanel` y `APP_DIR=gestor-cartera`, y pon en `PHP=` la ruta del paso 2.
+- [ ] Copia `deploy/cpanel-deploy.conf.example` como `.cpanel-deploy.conf` en la raíz del repositorio (Git lo ignora). Deja `SSH_HOST=cartera-cpanel` y `APP_DIR=gestor-cartera`, y pon en `PHP=` la ruta absoluta del paso 2 (obligatoria: la usa la línea del cron, paso 10).
 - [ ] Prueba sin ejecutar nada: `powershell -ExecutionPolicy Bypass -File deploy\deploy-remoto.ps1 -DryRun`.
 
 Cada vez que publiques:
 
 1. Fusiona los cambios en `main`. Si cambió alguna vista o clase de Tailwind, fusiona también un PR de compilados nuevo (paso 0). Si el despliegue trae migraciones de datos o lotes nuevos del robot, sigue su apartado, como el paso 16.
 2. Corre `powershell -ExecutionPolicy Bypass -File deploy\deploy-remoto.ps1`. Equivale a `ssh cartera-cpanel "cd ~/gestor-cartera && PHP=… bash deploy/deploy.sh"` y muestra la salida completa.
-3. Revisa que termine en `Deploy finished` y que `https://gestorcartera.segurex.com.co/up` responda 200.
+3. Revisa que termine en `Deploy finished` y que `https://gestorcartera.segurex.com.co/up` responda 200. Si termina en `ROLLED BACK` (código 3), el servidor volvió al commit anterior porque falló el cron o la señal de vida: lee el `ERROR` y el paso 10 antes de repetir.
 
-**Rollback:** en el PC, `git revert <commit>`, un PR y un despliegue normal. Nunca `reset` ni ediciones en el servidor. Si el cambio traía una migración destructiva, primero exporta la base (phpMyAdmin) y acuerda el `migrate:rollback` antes de correrlo.
+**Rollback:** en el PC, `git revert <commit>`, un PR y un despliegue normal. El único `reset` en el servidor es la vuelta atrás automática del paso 10; a mano, nunca `reset` ni ediciones en el servidor. Si el cambio traía una migración destructiva, primero exporta la base (phpMyAdmin) y acuerda el `migrate:rollback` antes de correrlo.
 
 ## 13. Robot del PC de TI
 
