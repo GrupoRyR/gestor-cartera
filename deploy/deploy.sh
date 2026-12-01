@@ -64,8 +64,7 @@ heartbeat_since() {
 
     while :; do
         if [ -f "$file" ] && [ "$(stat -c %Y "$file")" -ge "$1" ]; then
-            printf 'Heartbeat written at %s
-' "$(cat "$file")"
+            printf 'Heartbeat written at %s\n' "$(cat "$file")"
             return 0
         fi
         [ "$SECONDS" -lt "$deadline" ] || return 1
@@ -76,21 +75,20 @@ heartbeat_since() {
 # Puts the previous commit back and keeps the site up. Exit code 3 tells
 # deploy/deploy-remoto.ps1 that the deploy was rolled back.
 roll_back() {
-    printf '
-ERROR: %s
-' "$1" >&2
+    printf '\nERROR: %s\n' "$1" >&2
     log "Rolling the code back to $PREVIOUS"
     "$PHP" artisan down --retry=60 || true
     trap bring_up EXIT
-    git reset --hard "$PREVIOUS"
+    git reset --hard "$PREVIOUS" \
+        || fail "ROLLBACK FAILED at git reset: the code may not be on $PREVIOUS. Check git status on the server."
     # shellcheck disable=SC2086 # COMPOSER_BIN may be "php composer.phar" on purpose.
-    $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction
-    "$PHP" artisan optimize
+    $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction \
+        || fail "ROLLBACK FAILED at composer install: the code is on $PREVIOUS but vendor/ may not match it."
+    "$PHP" artisan optimize \
+        || fail "ROLLBACK FAILED at artisan optimize: the code is on $PREVIOUS but the caches may be stale."
     trap - EXIT
     bring_up
-    printf '
-ROLLED BACK: the site runs %s again. Migrations are forward-only: the ones this deploy ran stay applied.
-' "$PREVIOUS" >&2
+    printf '\nROLLED BACK: the site runs %s again. Migrations are forward-only: the ones this deploy ran stay applied.\n' "$PREVIOUS" >&2
     exit 3
 }
 

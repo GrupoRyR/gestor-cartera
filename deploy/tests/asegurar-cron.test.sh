@@ -12,15 +12,20 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/asegurar-cron.sh"
 line='* * * * * cd ~/gestor-cartera && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1'
 want="$line # oficina:gestor-cartera"
 failures=0
+sandboxes=()
+trap 'rm -rf "${sandboxes[@]}"' EXIT
 
 # The shared crontab, with lines of other apps: marked (Bases SAP, Panel),
-# unmarked (Agente RYR, Firmas), a folder that only starts like ours, a blank
+# unmarked (Agente RYR, Firmas), an office whose id starts like ours, a
+# folder that only starts like ours, a commented-out copy of our line, a blank
 # line and trailing whitespace. Line 4 is ours, added by hand without marker.
 original="$(printf '%s\n' \
     'MAILTO=""' \
     '# Bases SAP' \
     '* * * * * cd ~/bases-sap && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1 # oficina:bases-sap' \
     "$line" \
+    "# $line" \
+    '* * * * * cd ~/cartera-pruebas && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1 # oficina:gestor-cartera-pruebas' \
     '*/5 * * * * cd ~/agente-ryr && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1' \
     '0 3 * * * /usr/local/bin/php ~/firmas/limpiar.php   ' \
     '* * * * * cd ~/gestor-cartera-pruebas && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1' \
@@ -48,6 +53,7 @@ export -f crontab
 
 setup() {
     HOME="$(mktemp -d)"
+    sandboxes+=("$HOME")
     export HOME
     export FAKE_CRONTAB="$HOME/crontab.txt"
     unset FAKE_CRONTAB_CORRUPT FAKE_CRONTAB_READ_ERROR

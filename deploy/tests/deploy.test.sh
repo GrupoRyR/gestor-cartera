@@ -12,6 +12,8 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 failures=0
+sandboxes=()
+trap 'rm -rf "${sandboxes[@]}"' EXIT
 
 crontab() {
     case "${1:-}" in
@@ -29,6 +31,7 @@ export -f crontab
 # A sandbox where the app is one commit behind origin.
 setup() {
     HOME="$(mktemp -d)"
+    sandboxes+=("$HOME")
     export HOME FAKE_CRONTAB="$HOME/crontab.txt" HEARTBEAT_WAIT=2 HEARTBEAT_POLL=1
     unset FAKE_CRONTAB_READ_ERROR FAKE_HEARTBEAT
     # Line endings as on the server, whatever core.autocrlf this machine has.

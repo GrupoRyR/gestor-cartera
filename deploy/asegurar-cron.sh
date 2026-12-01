@@ -66,9 +66,11 @@ if ! before="$(crontab -l 2>"$dir/.read-error")"; then
     before=''
 fi
 
+# The marker counts only at the end of the line ("# oficina:gestor-cartera-x"
+# is another office), and a commented-out line is never adopted.
 is_mine() {
-    grep -qF -- "$marker" <<<"$1" \
-        || { grep -qF -- "cd ${folder} " <<<"$1" && grep -qF -- 'schedule:run' <<<"$1"; }
+    [[ "$1" == *" ${marker}" ]] \
+        || { [[ "$1" != '#'* ]] && [[ "$1" == *"cd ${folder} "* ]] && [[ "$1" == *'schedule:run'* ]]; }
 }
 
 # The new crontab puts our line where the first line of ours was (or at the
