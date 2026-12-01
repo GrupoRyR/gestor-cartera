@@ -57,41 +57,6 @@ bring_up() {
     "$PHP" artisan up || true
 }
 
-# True once the scheduler wrote a heartbeat at or after $1 (epoch seconds),
-# checking every HEARTBEAT_POLL seconds for up to HEARTBEAT_WAIT seconds.
-heartbeat_since() {
-    local file='storage/app/scheduler-heartbeat' deadline=$((SECONDS + HEARTBEAT_WAIT))
-
-    while :; do
-        if [ -f "$file" ] && [ "$(stat -c %Y "$file")" -ge "$1" ]; then
-            printf 'Heartbeat written at %s\n' "$(cat "$file")"
-            return 0
-        fi
-        [ "$SECONDS" -lt "$deadline" ] || return 1
-        sleep "$HEARTBEAT_POLL"
-    done
-}
-
-# Puts the previous commit back and keeps the site up. Exit code 3 tells
-# deploy/deploy-remoto.ps1 that the deploy was rolled back.
-roll_back() {
-    printf '\nERROR: %s\n' "$1" >&2
-    log "Rolling the code back to $PREVIOUS"
-    "$PHP" artisan down --retry=60 || true
-    trap bring_up EXIT
-    git reset --hard "$PREVIOUS" \
-        || fail "ROLLBACK FAILED at git reset: the code may not be on $PREVIOUS. Check git status on the server."
-    # shellcheck disable=SC2086 # COMPOSER_BIN may be "php composer.phar" on purpose.
-    $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction \
-        || fail "ROLLBACK FAILED at composer install: the code is on $PREVIOUS but vendor/ may not match it."
-    "$PHP" artisan optimize \
-        || fail "ROLLBACK FAILED at artisan optimize: the code is on $PREVIOUS but the caches may be stale."
-    trap - EXIT
-    bring_up
-    printf '\nROLLED BACK: the site runs %s again. Migrations are forward-only: the ones this deploy ran stay applied.\n' "$PREVIOUS" >&2
-    exit 3
-}
-
 # The cron line runs with a minimal PATH, so it needs the absolute binary.
 case "$PHP" in
     /*) ;;
@@ -148,11 +113,51 @@ trap - EXIT
 UP_AT="$(date +%s)"
 bring_up
 
+# Helpers for the checks after the deploy. They come after check-env.sh on
+# purpose: nothing above may enter maintenance mode before the .env check.
+
+# True once the scheduler wrote a heartbeat at or after $1 (epoch seconds),
+# checking every HEARTBEAT_POLL seconds for up to HEARTBEAT_WAIT seconds.
+heartbeat_since() {
+    local file='storage/app/scheduler-heartbeat' deadline=$((SECONDS + HEARTBEAT_WAIT))
+
+    while :; do
+        if [ -f "$file" ] && [ "$(stat -c %Y "$file")" -ge "$1" ]; then
+            printf 'Heartbeat written at %s\n' "$(cat "$file")"
+            return 0
+        fi
+        [ "$SECONDS" -lt "$deadline" ] || return 1
+        sleep "$HEARTBEAT_POLL"
+    done
+}
+
+# Puts the previous commit back and keeps the site up. Exit code 3 tells
+# deploy/deploy-remoto.ps1 that the deploy was rolled back.
+roll_back() {
+    printf '\nERROR: %s\n' "$1" >&2
+    log "Rolling the code back to $PREVIOUS"
+    "$PHP" artisan down --retry=60 || true
+    trap bring_up EXIT
+    git reset --hard "$PREVIOUS" \
+        || fail "ROLLBACK FAILED at git reset: the code may not be on $PREVIOUS. Check git status on the server."
+    # shellcheck disable=SC2086 # COMPOSER_BIN may be "php composer.phar" on purpose.
+    $COMPOSER_BIN install --no-dev --optimize-autoloader --no-interaction \
+        || fail "ROLLBACK FAILED at composer install: the code is on $PREVIOUS but vendor/ may not match it."
+    "$PHP" artisan optimize \
+        || fail "ROLLBACK FAILED at artisan optimize: the code is on $PREVIOUS but the caches may be stale."
+    trap - EXIT
+    bring_up
+    printf '\nROLLED BACK: the site runs %s again. Migrations are forward-only: the ones this deploy ran stay applied.\n' "$PREVIOUS" >&2
+    exit 3
+}
+
 log "Ensuring the cron line"
 CRON_LINE="* * * * * cd ${APP_FOLDER} && ${PHP} artisan schedule:run >> /dev/null 2>&1"
-bash deploy/asegurar-cron.sh "$CRON_OWNER" "$APP_FOLDER" "$CRON_LINE"     || roll_back "The cron line could not be ensured (see above)."
+bash deploy/asegurar-cron.sh "$CRON_OWNER" "$APP_FOLDER" "$CRON_LINE" \
+    || roll_back "The cron line could not be ensured (see above)."
 
 log "Waiting up to ${HEARTBEAT_WAIT}s for the scheduler heartbeat"
-heartbeat_since "$UP_AT"     || roll_back "The scheduler wrote no heartbeat within ${HEARTBEAT_WAIT}s: the cron line is not running it."
+heartbeat_since "$UP_AT" \
+    || roll_back "The scheduler wrote no heartbeat within ${HEARTBEAT_WAIT}s: the cron line is not running it."
 
 log "Deploy finished"
