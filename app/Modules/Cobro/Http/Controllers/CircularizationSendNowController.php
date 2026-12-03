@@ -28,17 +28,18 @@ final class CircularizationSendNowController
         $company = $this->company($empresa, $definitions, $currentCompany) ?? abort(404);
         $check = $manual->check($company->code);
         $run = $manual->start($check, (int) $request->user()?->getAuthIdentifier());
+        $preview = redirect()->route(RunKind::Circularization->route('show'), ['empresa' => $company->code->value]);
 
         if ($run === null) {
             // Blocked, or another request started it a moment ago.
-            return back()->with('error', ($check->canSend() ? $check->blockedBy(ManualBlocker::Started) : $check)->reason());
+            return $preview->with('error', ($check->canSend() ? $check->blockedBy(ManualBlocker::Started) : $check)->reason());
         }
 
         $queued = RunItem::query()->where('run_id', $run->id)
             ->whereNotIn('status', [ItemStatus::NoEmail, ItemStatus::Excluded])
             ->count();
 
-        return back()->with('status', trans_choice('cobro::envios.ahora.en_cola', $queued, ['empresa' => $company->code->label(), 'total' => $queued]));
+        return $preview->with('status', trans_choice('cobro::envios.ahora.en_cola', $queued, ['empresa' => $company->code->label(), 'total' => $queued]));
     }
 
     /**

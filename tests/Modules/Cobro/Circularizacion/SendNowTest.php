@@ -160,6 +160,10 @@ it('is disabled while the format is a draft', function () {
 
     cobroSendNow()->assertSessionHas('error', 'La circularización está en borrador: no se envía a los clientes.');
 
+    // Back to the preview even without a Referer.
+    $this->actingAs($this->analyst)->post('/cobro/circularizacion/SGX/enviar-ahora')
+        ->assertRedirect('/cobro/circularizacion?empresa=SGX');
+
     expect(Run::query()->count())->toBe(0);
 });
 
