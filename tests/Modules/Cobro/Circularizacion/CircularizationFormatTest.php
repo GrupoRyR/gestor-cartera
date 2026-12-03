@@ -145,7 +145,9 @@ it('gives the table a light header with a line in the company accent', function 
 
     expect(cobroCircRender($company)->html)->toContain('background:#f5f4f3;color:'.$palette->text.';border-bottom:2px solid '.$palette->accent.';')
         ->not->toMatch('/<t[hd][^>]*color:#ffffff;/')
-        ->not->toContain('background:#fde7e4;');
+        ->not->toContain('background:#fde7e4;')
+        // Rows take the client's background (light or dark mode).
+        ->not->toContain('background:#ffffff');
 })->with([CompanyCode::SGX, CompanyCode::SDC]);
 
 it('sets the mail in Helvetica, with the company text color and its deep color for the title', function (CompanyCode $company) {

@@ -59,7 +59,7 @@
         <tbody>
             @foreach ($data->invoices as $invoice)
                 @php($overdue = $data::isOverdue($invoice))
-                <tr data-overdue="{{ $overdue ? '1' : '0' }}" style="{{ $overdue ? 'background:#fde7e4;' : 'background:#ffffff;' }}">
+                <tr data-overdue="{{ $overdue ? '1' : '0' }}"{!! $overdue ? ' style="background:#fde7e4;"' : '' !!}>
                     @foreach ($columns as $column)
                         <td align="{{ $column['align'] }}" style="{{ $cell }}{{ in_array($column['key'], $wrapping, true) ? '' : 'white-space:nowrap;' }}">{{ $value($column['key'], $invoice) }}</td>
                     @endforeach

@@ -115,6 +115,9 @@ it('lists every open invoice in the Segurex columns, overdue highlighted, with t
         ->and($html)->toContain('background:#f5f4f3;color:'.$palette->text.';border-bottom:2px solid '.$palette->accent.';')
         ->not->toMatch('/<t[hd][^>]*color:#ffffff;/')
         ->toContain('data-overdue="1" style="background:#fde7e4;"')
+        // Other rows take the client's background (light or dark mode).
+        ->toContain('data-overdue="0">')
+        ->not->toContain('background:#ffffff')
         ->not->toContain('Mora')
         ->not->toContain('Moneda');
 });

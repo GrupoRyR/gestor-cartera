@@ -62,7 +62,7 @@
         </thead>
         <tbody>
             @foreach ($data->invoices as $invoice)
-                <tr style="background:#ffffff;">
+                <tr>
                     @foreach ($columns as $column)
                         <td align="{{ $column['align'] }}" style="{{ $cell }}{{ in_array($column['key'], $wrapping, true) ? '' : 'white-space:nowrap;' }}">{{ $value($column['key'], $invoice) }}</td>
                     @endforeach

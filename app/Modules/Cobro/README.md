@@ -131,9 +131,9 @@ Las copias solo pueden ir a los dominios de `config('cobro.copy_domains')` (`seg
 
 El cobro semanal y la circularización van en el mismo marco (`resources/views/components/correo.blade.php`), el diseño C «Membrete del manual» que eligió el usuario:
 
-- **Encabezado:** una franja delgada en el gris de la marca `#58595B` con el logo de la empresa y, debajo, una línea de 3 px en su color de acento (naranja en Segurex, azul en Derivados; nunca los dos). Segurex usa su logo blanco; Derivados, su logo a color, que trae su propia placa blanca.
+- **Encabezado:** una franja delgada en el color de encabezado de la paleta (el gris de la marca `#58595B` en Segurex, el azul profundo en Derivados) con el logo de la empresa y, debajo, una línea de 3 px en su color de acento (naranja en Segurex, azul en Derivados; nunca los dos). Segurex usa su logo blanco; Derivados, su logo a color, que trae su propia placa blanca.
 - **Logo en línea:** los PNG están en `resources/marca/` (`segurex-blanco.png`, `sdc.png`). `Infrastructure/Mail/MailLogo.php` da su `contentId` (`sgx-membrete`, `sdc-membrete`) y su tamaño fijo, y `NoticeRenderer` lo adjunta en línea antes de las imágenes de la firma. Outlook bloquea las imágenes remotas, por eso no se usa una URL.
-- **Sin fondo fijo:** ni el cuerpo ni la columna llevan color de fondo, así que el correo toma el de Outlook en modo claro u oscuro. El texto va en el color de texto de la empresa.
+- **Sin fondo fijo:** ni el cuerpo, ni la columna, ni las filas de la tabla llevan color de fondo (solo las facturas vencidas del cobro semanal, en rojo claro), así que el correo toma el de Outlook en modo claro u oscuro. El texto va en el color de texto de la empresa.
 - **Tablas:** encabezado claro `#f5f4f3` con una línea de 2 px en el acento y líneas `#e3e0dd`.
 - **Pie:** una línea `#e3e0dd` y el texto en `#6a6b6e`.
 - Los avisos de prueba y de borrador quedan bajo la franja.

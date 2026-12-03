@@ -6,8 +6,8 @@ use Tests\Fakes\Make;
 
 /*
  * <x-cobro::correo>, the frame of the Cobro mails (design C, «Membrete del
- * manual»): a thin brand gray band with the company logo and a 3 px line
- * in its accent, then the mail on the client's own background, so Outlook's
+ * manual»): a thin band in the company head color with its logo and a
+ * 3 px line in its accent, then the mail on the client's own background, so Outlook's
  * light or dark mode applies, and a light footer.
  */
 
@@ -19,13 +19,14 @@ function cobroFramedMail(CompanyCode $company, bool $test = false, bool $draft =
     );
 }
 
-it('heads the mail with the company logo on a thin gray band and a line in its accent', function (CompanyCode $company, string $cid, int $width, int $height) {
+it('heads the mail with the company logo on a thin head-color band and a line in its accent', function (CompanyCode $company, string $cid, int $width, int $height) {
     $html = cobroFramedMail($company);
     $palette = BrandPalette::official($company);
     $name = Make::company(code: $company)->name;
 
     expect($html)->toContain('data-marco="empresa"')
-        ->toMatch('/<td data-membrete="'.$company->value.'" style="[^"]*background:#58595b;border-bottom:3px solid '.$palette->accent.';/')
+        // The Segurex head is the brand gray #58595B.
+        ->toMatch('/<td data-membrete="'.$company->value.'" style="[^"]*background:'.$palette->head.';border-bottom:3px solid '.$palette->accent.';/')
         ->toContain('<img src="cid:'.$cid.'" width="'.$width.'" height="'.$height.'" alt="'.e($name).'"')
         // Never white text on the accent, never the accent as text.
         ->not->toContain('background:'.$palette->accent)

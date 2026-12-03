@@ -21,7 +21,7 @@ final class MailLogo
      * @var array<string, array{string, string, int, int}>
      */
     private const array LOGOS = [
-        // 4092 x 657 px, shown 30 px high.
+        // 374 x 60 px (twice the display size), shown 30 px high.
         'SGX' => ['sgx-membrete', 'segurex-blanco.png', 187, 30],
         // 220 x 54 px, shown 40 px high.
         'SDC' => ['sdc-membrete', 'sdc.png', 163, 40],
