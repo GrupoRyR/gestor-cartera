@@ -10,7 +10,7 @@
     ItemStatus value => clients; $total: clients of the run.
 --}}
 @php
-    $title = __('cobro::lotes.detalle.titulo', ['tipo' => $run->kind->label(), 'fecha' => DateFormat::date($run->scheduled_for)]);
+    $title = __('cobro::lotes.detalle.titulo', ['tipo' => $run->kind->label(), 'fecha' => DateFormat::date($run->started_at)]);
     $shown = array_values(array_filter(RunReportController::REPORTED, fn (ItemStatus $status) => ($counts[$status->value] ?? 0) > 0 || in_array($status, [ItemStatus::Sent, ItemStatus::Bounced, ItemStatus::NoEmail], true)));
     $tabs = [
         ['key' => 'todos', 'label' => __('cobro::lotes.detalle.todos'), 'href' => route('cobro.lotes.show', $run), 'count' => $total],

@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 /**
  * POST /cobro/circularizacion/{empresa}/enviar-ahora
@@ -27,8 +28,22 @@ final class CircularizationSendNowController
     {
         $company = $this->company($empresa, $definitions, $currentCompany) ?? abort(404);
         $check = $manual->check($company->code);
-        $run = $manual->start($check, (int) $request->user()?->getAuthIdentifier());
         $preview = redirect()->route(RunKind::Circularization->route('show'), ['empresa' => $company->code->value]);
+
+        try {
+            $run = $manual->start($check, (int) $request->user()?->getAuthIdentifier());
+        } catch (Throwable $e) {
+            report($e);
+
+            // A failure in the run's transaction (the audit included) saves
+            // nothing; one after the commit leaves the run saved, maybe with
+            // part of its mails queued.
+            $saved = $manual->check($company->code)->blocker === ManualBlocker::Started;
+
+            return $preview->with('error', $saved
+                ? __('cobro::envios.ahora.fallo_en_cola', ['empresa' => $company->code->label()])
+                : __('cobro::envios.ahora.fallo'));
+        }
 
         if ($run === null) {
             // Blocked, or another request started it a moment ago.

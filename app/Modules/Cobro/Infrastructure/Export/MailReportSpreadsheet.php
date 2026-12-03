@@ -72,7 +72,7 @@ final class MailReportSpreadsheet
             $sentAt = MailReport::mailed($item) ? $item->sent_at : null;
 
             $writer->addRow(Cells::row([
-                Cells::date($item->run->scheduled_for),
+                Cells::date($item->run->started_at),
                 Cells::text($item->run->company->value),
                 Cells::text($item->run->kind->label()),
                 Cells::text($item->client_code),

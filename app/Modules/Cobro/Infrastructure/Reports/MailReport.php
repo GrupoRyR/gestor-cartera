@@ -20,8 +20,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The collection report (GET /cobro/informe): the items of the weekly
- * collection and circularization runs scheduled in the filter's days, and
- * their figures. The client's advisor and group come from Core through
+ * collection and circularization runs sent in the filter's days, and
+ * their figures. A run is dated by when it really went out
+ * (cobro_runs.started_at), not by its slot (scheduled_for): a
+ * circularization sent early shows from that day. The client's advisor and group come from Core through
  * ReportClients and reach the queries as MailReportFilter::$clientIds;
  * the payment commitments after each mail, from CompromisoService, read
  * once for every mailed client of the filter (commitmentWindow()).
@@ -48,7 +50,7 @@ final class MailReport
             ->selectSub(ItemReplies::firstReceivedAt(), 'first_reply_at')
             ->withCasts(['first_reply_at' => 'immutable_datetime'])
             ->with('run')
-            ->orderByDesc('cobro_runs.scheduled_for')
+            ->orderByDesc('cobro_runs.started_at')
             ->orderByDesc('cobro_run_items.id')
             ->paginate($perPage)
             ->withQueryString();
@@ -66,7 +68,7 @@ final class MailReport
     {
         $runs = Run::query()
             ->whereIn('id', $this->matching($filter)->select('cobro_run_items.run_id'))
-            ->orderByDesc('scheduled_for')
+            ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->get();
 
@@ -185,7 +187,7 @@ final class MailReport
         return RunItem::query()
             ->join('cobro_runs', 'cobro_runs.id', '=', 'cobro_run_items.run_id')
             ->whereIn('cobro_runs.company', $this->companyValues($filter->companies))
-            ->whereBetween('cobro_runs.scheduled_for', $this->range($filter))
+            ->whereBetween('cobro_runs.started_at', $this->range($filter))
             ->when($filter->kind !== null, fn (Builder $query) => $query->where('cobro_runs.kind', $filter->kind?->value))
             ->when($filter->status !== null, fn (Builder $query) => $query->where('cobro_run_items.status', $filter->status?->value))
             ->when($filter->client !== null, function (Builder $query) use ($filter) {

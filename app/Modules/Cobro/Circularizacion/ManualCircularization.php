@@ -71,7 +71,9 @@ final class ManualCircularization
 
     /**
      * Starts the run $send checked, by $userId; null when $send is blocked
-     * or another process started it first.
+     * or another process started it first. The audit entry is written in
+     * the transaction that saves the run: when it fails, it throws and no
+     * run is saved or mail queued.
      */
     public function start(ManualSend $send, int $userId): ?Run
     {
@@ -79,18 +81,14 @@ final class ManualCircularization
             return null;
         }
 
-        $definition = $this->definition();
-        $run = $this->planner->start($definition, $send->company, $send->slot, $userId, $send->close, self::today());
-
-        if ($run !== null) {
-            $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
+        return $this->planner->start(
+            $this->definition(), $send->company, $send->slot, $userId, $send->close, self::today(),
+            onSaved: fn (Run $run) => $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
                 'company' => $send->company->value,
                 'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
                 'cutoff' => $send->close->toDateString(),
-            ]);
-        }
-
-        return $run;
+            ]),
+        );
     }
 
     private function definition(): RunDefinition

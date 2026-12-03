@@ -6,6 +6,7 @@ use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Exclusions\ExclusionList;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
+use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use Carbon\CarbonImmutable;
@@ -90,6 +91,35 @@ it('starts the run of the month at once, and the scheduled run skips that compan
 
     Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'already exists')
         && $context === ['company' => 'SGX', 'kind' => 'circularizacion', 'slot' => '2026-11-09 09:00']);
+});
+
+it('sends nothing when the audit cannot be written', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10);
+    $this->app->instance(AuditLogger::class, new class implements AuditLogger
+    {
+        public function record(string $action, ?string $subjectType = null, int|string|null $subjectId = null, array $changes = [], array $context = []): void
+        {
+            throw new RuntimeException('The audit log is down.');
+        }
+    });
+
+    cobroSendNow()->assertRedirect('/cobro/circularizacion?empresa=SGX')
+        ->assertSessionHas('error', 'No se pudo enviar la circularización. No salió ningún correo; inténtalo de nuevo.');
+
+    expect(Run::query()->count())->toBe(0);
+    $this->fakes->mail->assertNothingSent();
+});
+
+it('does not claim nothing went out when it fails after the run was saved', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10);
+    // Thrown after the commit, where RunPlanner warns that SGX has no saved copies.
+    Log::spy();
+    Log::shouldReceive('warning')->with('cobro.copies.not_saved', Mockery::any())->andThrow(new RuntimeException('Queue down.'));
+
+    cobroSendNow()->assertRedirect('/cobro/circularizacion?empresa=SGX')
+        ->assertSessionHas('error', 'La circularización de Segurex Latam quedó guardada, pero algo falló al ponerla en cola. Revisa el informe de entrega antes de volver a intentarlo.');
+
+    expect(Run::query()->count())->toBe(1);
 });
 
 it('audits who started it, the company and the month', function () {

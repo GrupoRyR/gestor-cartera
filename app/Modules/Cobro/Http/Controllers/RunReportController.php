@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
  * The delivery report (informe de entrega), cobro.lotes.*:
  *
  * - GET /cobro/lotes?tipo=cobro_semanal: the runs of the companies in
- *   CurrentCompany::scope(), newest first, with how many clients were
+ *   CurrentCompany::scope(), newest sent first (started_at), with how many clients were
  *   sent, bounced, without e-mail, excluded and failed;
  * - GET /cobro/lotes/{run}?estado=rebotado: one run, client by client,
  *   with the bounce reason read from the mailbox. A run of another company
@@ -53,7 +53,7 @@ final class RunReportController
             ->whereIn('company', $this->companyValues())
             ->when($kind !== null, fn (Builder $query) => $query->where('kind', $kind))
             ->withCount($counts)
-            ->orderByDesc('scheduled_for')
+            ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
