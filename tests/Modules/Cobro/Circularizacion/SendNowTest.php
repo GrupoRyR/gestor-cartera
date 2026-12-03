@@ -110,6 +110,18 @@ it('sends nothing when the audit cannot be written', function () {
     $this->fakes->mail->assertNothingSent();
 });
 
+it('does not claim nothing went out when it fails after the run was saved', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10);
+    // Thrown after the commit, where RunPlanner warns that SGX has no saved copies.
+    Log::spy();
+    Log::shouldReceive('warning')->with('cobro.copies.not_saved', Mockery::any())->andThrow(new RuntimeException('Queue down.'));
+
+    cobroSendNow()->assertRedirect('/cobro/circularizacion?empresa=SGX')
+        ->assertSessionHas('error', 'La circularización de Segurex Latam quedó guardada, pero algo falló al ponerla en cola. Revisa el informe de entrega antes de volver a intentarlo.');
+
+    expect(Run::query()->count())->toBe(1);
+});
+
 it('audits who started it, the company and the month', function () {
     CobroPortfolio::closeMonth($this->fakes, 2026, 10, [CompanyCode::SDC]);
 

@@ -33,10 +33,16 @@ final class CircularizationSendNowController
         try {
             $run = $manual->start($check, (int) $request->user()?->getAuthIdentifier());
         } catch (Throwable $e) {
-            // Nothing was saved or queued (the audit is part of the run's transaction).
             report($e);
 
-            return $preview->with('error', __('cobro::envios.ahora.fallo'));
+            // A failure in the run's transaction (the audit included) saves
+            // nothing; one after the commit leaves the run saved, maybe with
+            // part of its mails queued.
+            $saved = $manual->check($company->code)->blocker === ManualBlocker::Started;
+
+            return $preview->with('error', $saved
+                ? __('cobro::envios.ahora.fallo_en_cola', ['empresa' => $company->code->label()])
+                : __('cobro::envios.ahora.fallo'));
         }
 
         if ($run === null) {
