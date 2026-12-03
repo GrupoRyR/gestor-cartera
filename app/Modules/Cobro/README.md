@@ -10,6 +10,7 @@ Correo de cobro por Microsoft Graph desde el buzón de cada empresa: cobro seman
 | `GET /cobro/semanal/{empresa}/correo/{cliente}` | `cobro.semanal.correo` | `cobro.view` | El correo de un cliente tal como saldría. |
 | `POST /cobro/semanal/{empresa}/prueba` | `cobro.semanal.prueba` | `cobro.manage` | Envía el correo de un cliente, marcado como prueba, solo al usuario. |
 | `GET /cobro/circularizacion` (y las mismas subrutas) | `cobro.circularizacion.*` | igual | Lo mismo para la circularización. |
+| `POST /cobro/circularizacion/{empresa}/enviar-ahora` | `cobro.circularizacion.enviar-ahora` | `cobro.manage` | Envía ya la circularización del mes de la empresa (ver «Enviar circularización ahora»). |
 | `GET /cobro/respuestas` | `cobro.respuestas.index` | `cobro.replies` | Respuestas y rebotes, pendientes o leídos; se marcan con casillas. |
 | `GET /cobro/respuestas/{mensaje}/outlook` | `cobro.respuestas.outlook` | `cobro.replies` | Abre el mensaje en Outlook en la web (ver «Abrir en Outlook»). |
 | `POST /cobro/respuestas/{mensaje}/responder` | `cobro.respuestas.reply` | `cobro.replies` | Responde al cliente desde el buzón de la empresa (ver «Responder desde la app»). |
@@ -202,6 +203,8 @@ Protecciones de `GraphClient`:
 - Cuando la foto llegue: `php artisan cobro:circularizacion --empresa=SGX` (o `SDC`). Usa el mismo envío del mes (el quinto día hábil), así que el informe y la regla de una vez al mes no cambian.
 - Si la foto no va a llegar: agrega `--con-corte-actual` para enviarla con la última carga; el correo dice ese corte («Corte al 6 de diciembre de 2026»).
 - La vista previa (`/cobro/circularizacion`) muestra la fecha de corte que va a leer el próximo envío. Mientras la foto no llegue, usa la última carga y lo avisa.
+
+**Enviar circularización ahora.** Si el cierre llega antes del quinto día hábil, quien tenga `cobro.manage` envía la circularización del mes de una empresa desde su vista previa, después de confirmar cuántos clientes la reciben (`Circularizacion/ManualCircularization.php`). Es el mismo envío del mes: se guarda con el día programado (`cobro_runs` es único por empresa, tipo y fecha programada), así que ese día `cobro:circularizacion` no la envía de nuevo para esa empresa y lo deja en el registro (`Log::info`). Sigue las reglas del envío programado: la foto del cierre del mes anterior, las copias de la empresa, sus exclusiones de la circularización activas el día en que sale y el borrador. El botón queda desactivado, con el motivo, si el envío está en borrador, si la circularización del mes ya se envió o se está enviando, o si la foto del cierre no ha llegado. Cada envío queda en la auditoría como `cobro.circularization.manual_started`, con la empresa, el mes y el corte. El cobro semanal no tiene este botón.
 
 El correo (`resources/views/circularizacion/estado-cartera.blade.php`) copia el formato que cada empresa envía hoy, sin el marco de la marca, como el cobro semanal:
 

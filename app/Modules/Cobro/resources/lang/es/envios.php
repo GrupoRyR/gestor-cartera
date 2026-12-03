@@ -71,6 +71,25 @@ return [
         'fallo' => 'No se pudo enviar la prueba. Revisa la conexión con Microsoft 365 o inténtalo más tarde.',
     ],
 
+    'ahora' => [
+        'titulo' => 'Enviar circularización ahora',
+        'descripcion' => 'Si el cierre del mes ya llegó, envía la circularización de este mes sin esperar al :fecha.',
+        'boton' => 'Enviar ahora',
+        'confirmar' => [
+            'titulo' => '¿Enviar la circularización ahora?',
+            'clientes' => '{1} Se envía ya a 1 cliente de :empresa, con la cartera al cierre del :corte.|[0,*] Se envía ya a :total clientes de :empresa, con la cartera al cierre del :corte.',
+            'programado' => 'El envío programado del :fecha ya no sale para esta empresa.',
+            'cancelar' => 'Cancelar',
+            'enviar' => 'Sí, enviar ahora',
+        ],
+        'motivo' => [
+            'borrador' => 'La circularización está en borrador: no se envía a los clientes.',
+            'iniciado' => 'La circularización de :mes de :empresa ya se envió o se está enviando.',
+            'sin_cierre' => 'Todavía no llega la foto del cierre del :cierre.',
+        ],
+        'en_cola' => '{1} :empresa: circularización en cola para 1 cliente.|[0,*] :empresa: circularización en cola para :total clientes.',
+    ],
+
     'bitacora' => [
         'enviado' => 'Correo de :tipo enviado a :correos',
     ],

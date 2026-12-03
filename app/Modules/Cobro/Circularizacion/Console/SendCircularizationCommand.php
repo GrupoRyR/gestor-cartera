@@ -5,11 +5,9 @@ namespace App\Modules\Cobro\Circularizacion\Console;
 use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Circularizacion\CircularizationRun;
 use App\Modules\Cobro\Console\StartRunCommand;
-use App\Modules\Cobro\Domain\Runs\RunCalendar;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
 use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
-use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Support\Calendar\ColombianHolidays;
 use App\Support\Formatting\DateFormat;
@@ -87,12 +85,7 @@ final class SendCircularizationCommand extends StartRunCommand
      */
     protected function slot(CarbonImmutable $now): CarbonImmutable
     {
-        return RunCalendar::businessDayOfMonth(
-            $now->setTimezone(CobroServiceProvider::TIMEZONE),
-            CircularizationRun::businessDay(),
-            (string) config('cobro.circularizacion.time', '09:00'),
-            app(ColombianHolidays::class),
-        );
+        return CircularizationRun::slotOf($now, app(ColombianHolidays::class));
     }
 
     protected function sendDraft(): bool

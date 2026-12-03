@@ -110,6 +110,21 @@ final class CircularizationRun implements RunDefinition
     }
 
     /**
+     * The slot of the month of $now: its configured business day at the
+     * configured time (Bogotá). The scheduled run and any manual run of the
+     * month share it, so a month has one run per company.
+     */
+    public static function slotOf(CarbonImmutable $now, ColombianHolidays $holidays): CarbonImmutable
+    {
+        return RunCalendar::businessDayOfMonth(
+            $now->setTimezone(CobroServiceProvider::TIMEZONE),
+            self::businessDay(),
+            (string) config('cobro.circularizacion.time', '09:00'),
+            $holidays,
+        );
+    }
+
+    /**
      * The last day of the month before $runAt, at the start of the day in
      * Bogotá.
      */

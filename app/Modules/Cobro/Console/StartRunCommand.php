@@ -6,16 +6,19 @@ use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
 use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Shared body of the commands that start a run (cobro:cobro-semanal and
  * cobro:circularizacion): for each company of the definition (or of
  * --empresa), saves the run of the current schedule slot and queues its
- * mails. Running it again for the same slot does nothing, so a manual run
- * after the scheduled one never mails a client twice.
+ * mails. Running it again for the same slot does nothing (and logs the
+ * skip), so a manual run after the scheduled one, or the scheduled one
+ * after «Enviar circularización ahora», never mails a client twice.
  */
 abstract class StartRunCommand extends Command
 {
@@ -69,6 +72,11 @@ abstract class StartRunCommand extends Command
 
             if ($run === null) {
                 $this->info(__('cobro::envios.consola.ya_existe', $name));
+                Log::info('Cobro run skipped: the run of this slot already exists.', [
+                    'company' => $company->value,
+                    'kind' => $kind->value,
+                    'slot' => $slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m-d H:i'),
+                ]);
 
                 continue;
             }
