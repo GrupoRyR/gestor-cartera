@@ -2,6 +2,7 @@
 
 namespace Tests\Modules\Cobro\Support;
 
+use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Persistence\Exclusion;
 use App\Modules\Core\Contracts\Data\ClientDetail;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
@@ -15,7 +16,7 @@ use Tests\Fakes\Make;
  * - tornillo (SGX): two overdue invoices (47 and 18 days) and one not due
  *   yet; a primary and a second contact;
  * - andinas (SGX): one overdue invoice, no contact e-mail;
- * - excluido (SGX): one overdue invoice, in the exclusion list;
+ * - excluido (SGX): one overdue invoice, in the exclusion list of both runs;
  * - alDia (SGX): only an invoice not due yet;
  * - quimicos (SDC): one overdue invoice.
  *
@@ -67,13 +68,16 @@ final class CobroPortfolio
         );
         $cartera->addClient($portfolio->excluido, Make::invoice(clientId: $portfolio->excluido->summary->id, documentNumber: 'FV-1400', amount: 600_000, daysOverdue: 30));
 
-        Exclusion::query()->create([
-            'company' => CompanyCode::SGX,
-            'client_id' => $portfolio->excluido->summary->id,
-            'client_code' => $portfolio->excluido->summary->code,
-            'client_name' => $portfolio->excluido->summary->name,
-            'reason' => 'Acuerdo de pago vigente',
-        ]);
+        foreach (RunKind::cases() as $kind) {
+            Exclusion::query()->create([
+                'company' => CompanyCode::SGX,
+                'client_id' => $portfolio->excluido->summary->id,
+                'run_kind' => $kind,
+                'client_code' => $portfolio->excluido->summary->code,
+                'client_name' => $portfolio->excluido->summary->name,
+                'reason' => 'Acuerdo de pago vigente',
+            ]);
+        }
 
         $portfolio->alDia = Make::clientDetail(Make::client(name: 'Comercial Al Día SAS', balance: 500_000));
         $cartera->addClient($portfolio->alDia, Make::invoice(clientId: $portfolio->alDia->summary->id, amount: 500_000, daysOverdue: -5));

@@ -129,16 +129,20 @@ final class CobroDemoSeeder extends Seeder
                 continue;
             }
 
-            $this->exclusions[$client->id] = Exclusion::query()->create([
-                'company' => $company,
-                'client_id' => $client->id,
-                'client_code' => $client->code,
-                'client_name' => $client->name,
-                'tax_id' => $client->taxId,
-                'reason' => $reason,
-                'expires_on' => $expiresOn?->toDateString(),
-                'created_by' => null,
-            ]);
+            // Excluded from both runs; the weekly row feeds the demo runs.
+            foreach ([RunKind::Circularization, RunKind::Weekly] as $kind) {
+                $this->exclusions[$client->id] = Exclusion::query()->create([
+                    'company' => $company,
+                    'client_id' => $client->id,
+                    'run_kind' => $kind,
+                    'client_code' => $client->code,
+                    'client_name' => $client->name,
+                    'tax_id' => $client->taxId,
+                    'reason' => $reason,
+                    'expires_on' => $expiresOn?->toDateString(),
+                    'created_by' => null,
+                ]);
+            }
         }
     }
 

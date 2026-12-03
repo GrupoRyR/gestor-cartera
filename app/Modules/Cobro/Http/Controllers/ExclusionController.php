@@ -2,6 +2,7 @@
 
 namespace App\Modules\Cobro\Http\Controllers;
 
+use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Http\Requests\ExcludeClientsRequest;
 use App\Modules\Cobro\Infrastructure\Exclusions\ExclusionList;
 use App\Modules\Cobro\Infrastructure\Persistence\Exclusion;
@@ -12,8 +13,11 @@ use App\Modules\Core\Contracts\Data\ClientQuery;
 use App\Modules\Core\Contracts\Data\ClientSummary;
 use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Support\Formatting\DateFormat;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -22,8 +26,10 @@ use Illuminate\Http\Request;
  *
  * - GET /cobro/exclusiones: the clients of the user's scope with overdue
  *   balance (all of them with ?todos=1), searchable by name or NIT, each
- *   with a checkbox; and the clients already excluded, with theirs.
- * - POST /cobro/exclusiones: excludes the marked clients.
+ *   with a checkbox and the runs it is excluded from; and the exclusions,
+ *   one row per client and run, filtered by run with ?envio=.
+ * - POST /cobro/exclusiones: excludes the marked clients from the chosen
+ *   run, or from both.
  * - POST /cobro/exclusiones/quitar: removes the marked exclusions.
  *
  * Clients come from CarteraRepository, so the scope rule applies: a client
@@ -44,6 +50,7 @@ final class ExclusionController
     {
         $search = trim($request->string('buscar')->toString());
         $all = $request->boolean('todos');
+        $run = RunKind::tryFrom($request->string('envio')->toString());
 
         $clients = $this->cartera->paginateClients(new ClientQuery(
             search: $search === '' ? null : $search,
@@ -57,12 +64,15 @@ final class ExclusionController
         $excludedOnPage = Exclusion::query()
             ->whereIn('client_id', array_map(fn (ClientSummary $client): int => $client->id, $items))
             ->get()
-            ->keyBy('client_id');
+            ->groupBy('client_id')
+            ->map(fn (Collection $exclusions): array => self::states($exclusions));
 
         $excluded = Exclusion::query()
             ->with('creator')
             ->whereIn('company', $this->companyValues())
+            ->when($run !== null, fn (Builder $query) => $query->where('run_kind', $run))
             ->orderBy('client_name')
+            ->orderBy('run_kind', 'desc')
             ->orderBy('id')
             ->paginate(50, pageName: 'excluidos')
             ->withQueryString();
@@ -73,6 +83,8 @@ final class ExclusionController
             'excluded' => $excluded,
             'search' => $search,
             'all' => $all,
+            'run' => $run,
+            'choices' => ExcludeClientsRequest::choices(),
             'isGroup' => $this->currentCompany->isGroup(),
             'today' => CarbonImmutable::now(CobroServiceProvider::TIMEZONE)->startOfDay(),
         ]);
@@ -96,6 +108,7 @@ final class ExclusionController
 
         $count = $this->exclusions->exclude(
             $clients,
+            $request->runs(),
             (string) $request->validated('motivo'),
             $request->expiresOn(),
             ((int) $request->user()?->getAuthIdentifier()) ?: null,
@@ -118,6 +131,31 @@ final class ExclusionController
         );
 
         return back()->with('status', trans_choice('cobro::exclusiones.mensajes.quitados', $count, ['total' => $count]));
+    }
+
+    /**
+     * What the "En la lista" column says of a client's exclusions: one
+     * text when it is excluded from every run until the same day, else
+     * one per run.
+     *
+     * @param  Collection<int, Exclusion>  $exclusions
+     * @return list<string>
+     */
+    private static function states(Collection $exclusions): array
+    {
+        $until = fn (Exclusion $exclusion): ?string => $exclusion->expires_on === null ? null : DateFormat::date($exclusion->expires_on);
+        $state = fn (string $key, ?string $date): string => $date === null
+            ? __("cobro::exclusiones.clientes.excluido.{$key}")
+            : __("cobro::exclusiones.clientes.excluido.{$key}_hasta", ['fecha' => $date]);
+
+        if ($exclusions->count() === count(RunKind::cases()) && $exclusions->map($until)->unique()->count() === 1) {
+            return [$state(ExcludeClientsRequest::BOTH, $until($exclusions->first()))];
+        }
+
+        return $exclusions->sortByDesc(fn (Exclusion $exclusion): string => $exclusion->run_kind->value)
+            ->map(fn (Exclusion $exclusion): string => $state($exclusion->run_kind->value, $until($exclusion)))
+            ->values()
+            ->all();
     }
 
     /**

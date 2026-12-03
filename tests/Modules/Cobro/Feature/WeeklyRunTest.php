@@ -5,6 +5,7 @@ use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Domain\Runs\RunStatus;
 use App\Modules\Cobro\Infrastructure\Graph\GraphRequestFailed;
 use App\Modules\Cobro\Infrastructure\Mail\BounceLinked;
+use App\Modules\Cobro\Infrastructure\Persistence\Exclusion;
 use App\Modules\Cobro\Infrastructure\Persistence\InboundMessage;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
@@ -72,6 +73,15 @@ it('plans one item per overdue client of the company and mails the pending ones'
         ->and(cobroItem($this->portfolio->andinas->summary->id)->status)->toBe(ItemStatus::NoEmail)
         ->and(cobroItem($this->portfolio->excluido->summary->id)->status)->toBe(ItemStatus::Excluded)
         ->and(cobroItem($this->portfolio->excluido->summary->id)->exclusion_reason)->toBe('Acuerdo de pago vigente');
+});
+
+it('applies only the exclusions of the weekly collection', function () {
+    Exclusion::query()->where('run_kind', RunKind::Weekly)->delete();
+
+    $this->artisan('cobro:cobro-semanal --empresa=SGX')->assertSuccessful();
+
+    expect(cobroItem($this->portfolio->excluido->summary->id)->status)->toBe(ItemStatus::Sent)
+        ->and(cobroItem($this->portfolio->excluido->summary->id)->exclusion_reason)->toBeNull();
 });
 
 it('never mails a client in legal collection, in Segurex or Derivados, and lists it as excluded', function () {

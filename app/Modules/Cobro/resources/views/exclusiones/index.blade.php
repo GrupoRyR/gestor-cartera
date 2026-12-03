@@ -1,12 +1,15 @@
-@use('App\Support\Formatting\DateFormat')
+@use('App\Modules\Cobro\Domain\Runs\RunKind')
 
 {{--
     GET /cobro/exclusiones (cobro.exclusiones.index): the exclusion list.
     $clients: paginator of ClientSummary (overdue first; with $all, every
-    client), filtered by $search; $excludedOnPage: client id => Exclusion
-    of the clients on this page; $excluded: paginator (?excluidos=) of the
-    Exclusion rows of the user's companies; $isGroup: the group view shows
-    each client's company; $today: today in Bogotá.
+    client), filtered by $search; $excludedOnPage: client id => list of
+    texts saying which runs it is excluded from, for the clients on this
+    page; $excluded: paginator (?excluidos=) of the Exclusion rows of the
+    user's companies, one per client and run, only of $run (a RunKind, or
+    null for every run) when filtered with ?envio=; $choices: envio options
+    of the form ("ambos" first); $isGroup: the group view shows each
+    client's company; $today: today in Bogotá.
 --}}
 @php
     $clientColumns = [
@@ -20,6 +23,7 @@
     $excludedColumns = [
         ['key' => 'name', 'label' => __('cobro::exclusiones.excluidos.columnas.cliente')],
         ...($isGroup ? [['key' => 'company', 'label' => __('cobro::exclusiones.excluidos.columnas.empresa')]] : []),
+        ['key' => 'run', 'label' => __('cobro::exclusiones.excluidos.columnas.envio')],
         ['key' => 'reason', 'label' => __('cobro::exclusiones.excluidos.columnas.motivo')],
         ['key' => 'expires', 'label' => __('cobro::exclusiones.excluidos.columnas.vence')],
         ['key' => 'by', 'label' => __('cobro::exclusiones.excluidos.columnas.por')],
@@ -53,7 +57,7 @@
 
                     <x-ui.table :caption="__('cobro::exclusiones.clientes.tabla')" :caption-hidden="true" :columns="$clientColumns">
                         @foreach ($clients as $client)
-                            @php($exclusion = $excludedOnPage->get($client->id))
+                            @php($states = $excludedOnPage->get($client->id, []))
                             <tr data-client="{{ $client->id }}">
                                 <td class="min-w-44">
                                     <x-ui.checkbox name="clientes[]" :value="$client->id" :label="$client->name" />
@@ -65,13 +69,11 @@
                                 <td data-align="end"><x-ui.money :value="$client->overdue" /></td>
                                 <td data-align="end">{{ $client->maxDaysOverdue > 0 ? number_format($client->maxDaysOverdue, 0, ',', '.') : '—' }}</td>
                                 <td>
-                                    @if ($exclusion === null)
+                                    @forelse ($states as $state)
+                                        <x-ui.chip tone="warning">{{ $state }}</x-ui.chip>
+                                    @empty
                                         —
-                                    @elseif ($exclusion->expires_on === null)
-                                        <x-ui.chip tone="warning">{{ __('cobro::exclusiones.clientes.excluido') }}</x-ui.chip>
-                                    @else
-                                        <x-ui.chip tone="warning">{{ __('cobro::exclusiones.clientes.excluido_hasta', ['fecha' => DateFormat::date($exclusion->expires_on)]) }}</x-ui.chip>
-                                    @endif
+                                    @endforelse
                                 </td>
                             </tr>
                         @endforeach
@@ -79,7 +81,8 @@
 
                     <x-ui.pagination :paginator="$clients" />
 
-                    <div class="grid gap-4 md:grid-cols-2">
+                    <div class="grid gap-4 md:grid-cols-3">
+                        <x-ui.select name="envio" :label="__('cobro::exclusiones.formulario.envio')" :options="$choices" :value="array_key_first($choices)" :required="true" />
                         <x-ui.input name="motivo" :label="__('cobro::exclusiones.formulario.motivo')" :hint="__('cobro::exclusiones.formulario.motivo_ayuda')" :required="true" maxlength="500" />
                         <x-ui.input name="vence" type="date" :label="__('cobro::exclusiones.formulario.vence')" :hint="__('cobro::exclusiones.formulario.vence_ayuda')" :min="$today->format('Y-m-d')" />
                     </div>
@@ -92,6 +95,17 @@
         </x-ui.card>
 
         <x-ui.card :title="__('cobro::exclusiones.excluidos.titulo')" :description="__('cobro::exclusiones.excluidos.descripcion')">
+            <form method="GET" action="{{ route('cobro.exclusiones.index') }}" aria-label="{{ __('cobro::exclusiones.excluidos.filtro.etiqueta') }}" class="mb-4 flex flex-wrap items-end gap-3">
+                @if ($search !== '')
+                    <input type="hidden" name="buscar" value="{{ $search }}">
+                @endif
+                @if ($all)
+                    <input type="hidden" name="todos" value="1">
+                @endif
+                <x-ui.select name="envio" id="filtro-envio" :label="__('cobro::exclusiones.excluidos.filtro.campo')" :options="collect(RunKind::cases())->mapWithKeys(fn (RunKind $kind): array => [$kind->value => $kind->label()])->all()" :value="$run" :placeholder="__('cobro::exclusiones.excluidos.filtro.todos')" />
+                <x-ui.button type="submit" variant="secondary" icon="search">{{ __('cobro::exclusiones.excluidos.filtro.aplicar') }}</x-ui.button>
+            </form>
+
             @if ($excluded->isEmpty())
                 <x-ui.empty icon="check" :title="__('cobro::exclusiones.excluidos.vacio.titulo')" :description="__('cobro::exclusiones.excluidos.vacio.detalle')" />
             @else
@@ -107,6 +121,7 @@
                                 @if ($isGroup)
                                     <td><x-ui.chip :dot="false">{{ $exclusion->company->value }}</x-ui.chip></td>
                                 @endif
+                                <td>{{ $exclusion->run_kind->label() }}</td>
                                 <td class="[overflow-wrap:anywhere]">{{ $exclusion->reason }}</td>
                                 <td>
                                     @if ($exclusion->expires_on === null)
