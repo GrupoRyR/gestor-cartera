@@ -81,7 +81,11 @@ it('signs each mail with the person and the data of its company', function (RunK
 
 it('shows the company images inline, each one attached under its content id', function (RunKind $kind, CompanyCode $company, array $cids) {
     $mail = cobroSignedMail($kind, $company);
-    $files = ['sgx-redes' => 'sgx-redes.png', 'sgx-logo' => 'sgx-logo.png', 'sdc' => 'sdc.png'];
+    // The frame's logo (design C) comes first, then the signature images.
+    $files = [
+        'sgx-membrete' => 'marca/segurex-blanco.png', 'sdc-membrete' => 'marca/sdc.png',
+        'sgx-redes' => 'firmas/sgx-redes.png', 'sgx-logo' => 'firmas/sgx-logo.png', 'sdc' => 'firmas/sdc.png',
+    ];
 
     expect(cobroCids($mail->html))->toBe($cids)
         ->and(array_map(fn (MailAttachment $attachment): ?string => $attachment->contentId, $mail->attachments))->toBe($cids);
@@ -89,8 +93,8 @@ it('shows the company images inline, each one attached under its content id', fu
     foreach ($mail->attachments as $attachment) {
         expect($attachment->isInline())->toBeTrue()
             ->and($attachment->contentType)->toBe('image/png')
-            ->and($attachment->filename)->toBe($files[$attachment->contentId])
-            ->and($attachment->content)->toBe(file_get_contents(app_path('Modules/Cobro/resources/firmas/'.$files[$attachment->contentId])));
+            ->and($attachment->filename)->toBe(basename($files[$attachment->contentId]))
+            ->and($attachment->content)->toBe(file_get_contents(app_path('Modules/Cobro/resources/'.$files[$attachment->contentId])));
     }
 
     // Every image has its size and a text for clients that block images.
@@ -100,10 +104,10 @@ it('shows the company images inline, each one attached under its content id', fu
         expect($image)->toMatch('/\bwidth="\d+"/')->toMatch('/\bheight="\d+"/')->toMatch('/\balt="[^"]+"/');
     }
 })->with([
-    'weekly, Segurex' => [RunKind::Weekly, CompanyCode::SGX, ['sgx-redes', 'sgx-logo']],
-    'weekly, Derivados' => [RunKind::Weekly, CompanyCode::SDC, ['sdc']],
-    'circularization, Segurex' => [RunKind::Circularization, CompanyCode::SGX, ['sgx-redes', 'sgx-logo']],
-    'circularization, Derivados' => [RunKind::Circularization, CompanyCode::SDC, ['sdc']],
+    'weekly, Segurex' => [RunKind::Weekly, CompanyCode::SGX, ['sgx-membrete', 'sgx-redes', 'sgx-logo']],
+    'weekly, Derivados' => [RunKind::Weekly, CompanyCode::SDC, ['sdc-membrete', 'sdc']],
+    'circularization, Segurex' => [RunKind::Circularization, CompanyCode::SGX, ['sgx-membrete', 'sgx-redes', 'sgx-logo']],
+    'circularization, Derivados' => [RunKind::Circularization, CompanyCode::SDC, ['sdc-membrete', 'sdc']],
 ]);
 
 it('signs with the person saved in /cobro/firma, without an extension when it has none', function () {
@@ -127,8 +131,8 @@ it('sends the images inline with the run mails', function (string $command, RunK
 
     $mail = collect($this->fakes->mail->sent())->sole(fn (OutgoingMail $mail): bool => $mail->clientId === $this->portfolio->tornillo->summary->id);
 
-    expect(cobroCids($mail->html))->toBe(['sgx-redes', 'sgx-logo'])
-        ->and(array_map(fn (MailAttachment $attachment): ?string => $attachment->contentId, $mail->attachments))->toBe(['sgx-redes', 'sgx-logo']);
+    expect(cobroCids($mail->html))->toBe(['sgx-membrete', 'sgx-redes', 'sgx-logo'])
+        ->and(array_map(fn (MailAttachment $attachment): ?string => $attachment->contentId, $mail->attachments))->toBe(['sgx-membrete', 'sgx-redes', 'sgx-logo']);
 })->with([
     'weekly' => ['cobro:cobro-semanal', RunKind::Weekly],
     'circularization' => ['cobro:circularizacion', RunKind::Circularization],
@@ -141,8 +145,8 @@ it('sends the images inline with the test mail too', function () {
 
     $mail = $this->fakes->mail->sent()[0];
 
-    expect(cobroCids($mail->html))->toBe(['sgx-redes', 'sgx-logo'])
-        ->and($mail->attachments)->toHaveCount(2);
+    expect(cobroCids($mail->html))->toBe(['sgx-membrete', 'sgx-redes', 'sgx-logo'])
+        ->and($mail->attachments)->toHaveCount(3);
 });
 
 it('shows the images of the signature in the browser previews, which cannot read cid:', function (string $url) {

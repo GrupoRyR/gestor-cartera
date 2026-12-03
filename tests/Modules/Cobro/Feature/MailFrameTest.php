@@ -5,34 +5,59 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Tests\Fakes\Make;
 
 /*
- * <x-cobro::correo>, the frame of the Cobro mails: brand v2 colors of the
- * company that sends the mail, the Helvetica stack and a 600 px column,
- * without images (the logo is separate work).
+ * <x-cobro::correo>, the frame of the Cobro mails (design C, «Membrete del
+ * manual»): a thin brand gray band with the company logo and a 3 px line
+ * in its accent, then the mail on the client's own background, so Outlook's
+ * light or dark mode applies, and a light footer.
  */
 
-function cobroFramedMail(CompanyCode $company, bool $framed = true): string
+function cobroFramedMail(CompanyCode $company, bool $test = false, bool $draft = false): string
 {
     return (string) test()->blade(
-        '<x-cobro::correo :company="$company" title="Aviso" :framed="$framed">Hola</x-cobro::correo>',
-        ['company' => Make::company(code: $company), 'framed' => $framed],
+        '<x-cobro::correo :company="$company" title="Aviso" :test="$test" :draft="$draft">Hola</x-cobro::correo>',
+        ['company' => Make::company(code: $company), 'test' => $test, 'draft' => $draft],
     );
 }
 
-it('frames the mail in a 600 px column under the company header band', function (CompanyCode $company) {
+it('heads the mail with the company logo on a thin gray band and a line in its accent', function (CompanyCode $company, string $cid, int $width, int $height) {
     $html = cobroFramedMail($company);
     $palette = BrandPalette::official($company);
+    $name = Make::company(code: $company)->name;
 
     expect($html)->toContain('data-marco="empresa"')
-        ->toContain('max-width:600px;')
-        ->toMatch('/<body style="[^"]*font-family:Helvetica,Arial,\'Helvetica Neue\',sans-serif;[^"]*color:'.$palette->text.';/')
-        // White on the header: 7.01:1 on the Segurex gray, 11.50:1 on the SDC blue.
-        ->toContain('background:'.$palette->head.';border-bottom:4px solid '.$palette->accent.';color:#ffffff;')
-        ->not->toContain('<img');
+        ->toMatch('/<td data-membrete="'.$company->value.'" style="[^"]*background:#58595b;border-bottom:3px solid '.$palette->accent.';/')
+        ->toContain('<img src="cid:'.$cid.'" width="'.$width.'" height="'.$height.'" alt="'.e($name).'"')
+        // Never white text on the accent, never the accent as text.
+        ->not->toContain('background:'.$palette->accent)
+        ->not->toContain('color:'.$palette->accent);
+})->with([
+    'Segurex' => [CompanyCode::SGX, 'sgx-membrete', 187, 30],
+    'Derivados' => [CompanyCode::SDC, 'sdc-membrete', 163, 40],
+]);
+
+it('forces no page background, so Outlook light or dark mode applies', function (CompanyCode $company) {
+    $html = cobroFramedMail($company);
+
+    preg_match('/<body style="([^"]*)"/', $html, $body);
+    preg_match('/<table data-marco="empresa"[^>]*>/', $html, $wrapper);
+
+    expect($body[1])->not->toContain('background')
+        ->toContain("font-family:Helvetica,Arial,'Helvetica Neue',sans-serif;")
+        ->toContain('color:'.BrandPalette::official($company)->text.';')
+        ->and($wrapper[0])->not->toContain('background')
+        ->and($html)->not->toContain('bgcolor')
+        ->not->toContain('#f5f4f3');
 })->with([CompanyCode::SGX, CompanyCode::SDC]);
 
-it('drops the band and the column for a mail in the company format, keeping the font and text color', function () {
-    $html = cobroFramedMail(CompanyCode::SDC, framed: false);
+it('closes with a light footer', function () {
+    expect(cobroFramedMail(CompanyCode::SGX))
+        ->toMatch('/<td data-pie="empresa" style="[^"]*border-top:1px solid #e3e0dd;color:#6a6b6e;/')
+        ->toContain('Este correo lo envía el área de cartera de Segurex Latam.');
+});
 
-    expect($html)->not->toContain('data-marco="empresa"')
-        ->toMatch('/<body style="[^"]*font-family:Helvetica,Arial,\'Helvetica Neue\',sans-serif;[^"]*color:'.BrandPalette::official(CompanyCode::SDC)->text.';/');
+it('keeps the test and draft banners under the band', function () {
+    $html = cobroFramedMail(CompanyCode::SDC, test: true, draft: true);
+
+    expect($html)->toContain('data-banner="prueba"')->toContain('data-banner="borrador"')
+        ->and(strpos($html, 'data-membrete'))->toBeLessThan(strpos($html, 'data-banner="prueba"'));
 });

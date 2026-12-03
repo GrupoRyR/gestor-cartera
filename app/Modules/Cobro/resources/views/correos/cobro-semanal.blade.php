@@ -12,20 +12,18 @@
     HTML (NoticeRenderer escaped them); $signatureHtml: the rendered
     cobro::correos.firma; $test; $draft.
 
-    Brand v2 colors, inline (mail clients ignore stylesheets): the company
-    header is the BrandPalette button behind white text (4.51:1 Segurex),
-    the light one the tint behind ink (9.80:1 SDC); the company name in
-    ink, the deep color for titles; overdue rows on the brand's error
-    background #fde7e4 (body text on it: 5.92:1 Segurex, 9.71:1 SDC);
-    #e3e0dd cell lines.
+    In the brand frame (<x-cobro::correo>, design C), with brand v2 colors
+    inline (mail clients ignore stylesheets): the table header is #f5f4f3
+    behind the palette text (6.38:1 Segurex, 10.47:1 SDC) with a 2 px line
+    in the accent; the company name in ink, the deep color for titles;
+    overdue rows on the brand's error background #fde7e4 (body text on it:
+    5.92:1 Segurex, 9.71:1 SDC); #e3e0dd cell lines.
 --}}
 @php
     $palette = $company->palette;
     $columns = WeeklyTable::columns($company->code);
-    $brandHeader = WeeklyTable::headerStyle($company->code) === WeeklyTable::HEADER_BRAND;
-    $head = $brandHeader
-        ? "background:{$palette->button};color:#ffffff;"
-        : "background:{$palette->tint};color:{$palette->ink};";
+    // Design C: light header with a 2 px line in the company accent.
+    $head = "background:#f5f4f3;color:{$palette->text};border-bottom:2px solid {$palette->accent};";
     $cell = 'padding:4px 6px;border:1px solid #e3e0dd;font-size:12px;';
     // Only names may wrap; codes, dates, days and amounts stay on one line.
     $wrapping = ['comercial', 'razon_social', 'unidad_negocio'];
@@ -44,7 +42,7 @@
         default => '',
     };
 @endphp
-<x-cobro::correo :company="$company" :title="$subject" :test="$test" :draft="$draft" :framed="false">
+<x-cobro::correo :company="$company" :title="$subject" :test="$test" :draft="$draft">
     @foreach ($introHtml as $paragraph)
         <p style="margin:0 0 14px;">{!! $paragraph !!}</p>
     @endforeach
