@@ -15,6 +15,7 @@ use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\Data\ClientQuery;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
@@ -65,8 +66,12 @@ final class RunPlanner
      * load, whose cutoff is saved); null when that run already exists.
      * The exclusions are those active on $today (default: the day of
      * $scheduledFor; a run sent before its slot passes the day it leaves).
+     * $onSaved runs inside the transaction that saves the run, before any
+     * mail is queued: if it throws, nothing is saved or sent.
+     *
+     * @param  (Closure(Run): void)|null  $onSaved
      */
-    public function start(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor, ?int $userId = null, ?CarbonImmutable $cutoff = null, ?CarbonImmutable $today = null): ?Run
+    public function start(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor, ?int $userId = null, ?CarbonImmutable $cutoff = null, ?CarbonImmutable $today = null, ?Closure $onSaved = null): ?Run
     {
         $scheduledFor = self::slot($scheduledFor);
 
@@ -80,7 +85,7 @@ final class RunPlanner
             ?? $this->cartera->asSystem()->totals(new ClientQuery(companies: [$company]))->cutoffDate?->setTimezone(CobroServiceProvider::TIMEZONE)->toDateString();
 
         try {
-            $run = $this->database->transaction(function () use ($definition, $company, $scheduledFor, $userId, $planned, $cutoffDate): Run {
+            $run = $this->database->transaction(function () use ($definition, $company, $scheduledFor, $userId, $planned, $cutoffDate, $onSaved): Run {
                 $run = Run::query()->create([
                     'company' => $company,
                     'kind' => $definition->kind(),
@@ -106,6 +111,10 @@ final class RunPlanner
                         'status' => $item->status,
                         'exclusion_reason' => $item->exclusionReason === null ? null : mb_substr($item->exclusionReason, 0, 500),
                     ]);
+                }
+
+                if ($onSaved !== null) {
+                    $onSaved($run);
                 }
 
                 return $run;

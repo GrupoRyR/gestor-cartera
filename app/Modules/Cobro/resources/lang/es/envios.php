@@ -87,6 +87,7 @@ return [
             'iniciado' => 'La circularización de :mes de :empresa ya se envió o se está enviando.',
             'sin_cierre' => 'Todavía no llega la foto del cierre del :cierre.',
         ],
+        'fallo' => 'No se pudo enviar la circularización. No salió ningún correo; inténtalo de nuevo.',
         'en_cola' => '{1} :empresa: circularización en cola para 1 cliente.|[0,*] :empresa: circularización en cola para :total clientes.',
     ],
 
