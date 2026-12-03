@@ -63,16 +63,19 @@ final class RunPlanner
      * Saves and queues the run of $company at $scheduledFor, reading the
      * snapshot of $cutoff (saved as the run's cutoff_date; null = the latest
      * load, whose cutoff is saved); null when that run already exists.
+     * The exclusions are those active on $today (default: the day of
+     * $scheduledFor; a run sent before its slot passes the day it leaves).
      */
-    public function start(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor, ?int $userId = null, ?CarbonImmutable $cutoff = null): ?Run
+    public function start(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor, ?int $userId = null, ?CarbonImmutable $cutoff = null, ?CarbonImmutable $today = null): ?Run
     {
-        $scheduledFor = $scheduledFor->setTimezone((string) config('app.timezone'))->startOfMinute();
+        $scheduledFor = self::slot($scheduledFor);
 
         if ($this->exists($definition, $company, $scheduledFor)) {
             return null;
         }
 
-        $planned = $this->plan($definition, $company, $scheduledFor->setTimezone(CobroServiceProvider::TIMEZONE)->startOfDay(), $cutoff);
+        $today ??= $scheduledFor->setTimezone(CobroServiceProvider::TIMEZONE)->startOfDay();
+        $planned = $this->plan($definition, $company, $today, $cutoff);
         $cutoffDate = $cutoff?->toDateString()
             ?? $this->cartera->asSystem()->totals(new ClientQuery(companies: [$company]))->cutoffDate?->setTimezone(CobroServiceProvider::TIMEZONE)->toDateString();
 
@@ -129,6 +132,23 @@ final class RunPlanner
         $this->finisher->finishIfDone($run->id);
 
         return $run->refresh();
+    }
+
+    /**
+     * Whether the run of $company at $scheduledFor was already started
+     * (sending or completed).
+     */
+    public function hasStarted(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor): bool
+    {
+        return $this->exists($definition, $company, self::slot($scheduledFor));
+    }
+
+    /**
+     * $scheduledFor as saved: the app timezone, to the minute.
+     */
+    private static function slot(CarbonImmutable $scheduledFor): CarbonImmutable
+    {
+        return $scheduledFor->setTimezone((string) config('app.timezone'))->startOfMinute();
     }
 
     private function exists(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor): bool

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Cobro\Domain\Runs\RunKind;
+use App\Modules\Cobro\Http\Controllers\CircularizationSendNowController;
 use App\Modules\Cobro\Http\Controllers\CopyController;
 use App\Modules\Cobro\Http\Controllers\ExclusionController;
 use App\Modules\Cobro\Http\Controllers\MailReportController;
@@ -33,6 +34,11 @@ foreach (RunKind::cases() as $kind) {
             ->whereAlpha('empresa')->middleware(['can:cobro.manage', 'throttle:10,1'])->defaults('tipo', $kind->value)->name('prueba');
     });
 }
+
+// «Enviar circularización ahora»: the circularization of the month, at once
+// (the weekly collection has no such button).
+Route::post(RunKind::Circularization->segment().'/{empresa}/enviar-ahora', CircularizationSendNowController::class)
+    ->whereAlpha('empresa')->middleware(['auth', 'can:cobro.manage', 'throttle:10,1'])->name(RunKind::Circularization->segment().'.enviar-ahora');
 
 // Client replies inbox: replies and bounces, marked read or pending.
 Route::middleware(['auth', 'can:cobro.replies'])->prefix('respuestas')->name('respuestas.')->group(function () {

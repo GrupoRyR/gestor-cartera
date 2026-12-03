@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Modules\Cobro\Circularizacion;
+
+use App\Modules\Cobro\Application\Runs\RunDefinition;
+use App\Modules\Cobro\Domain\Runs\ItemStatus;
+use App\Modules\Cobro\Domain\Runs\PlannedItem;
+use App\Modules\Cobro\Domain\Runs\RunKind;
+use App\Modules\Cobro\Infrastructure\Persistence\Run;
+use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
+use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Cobro\Providers\CobroServiceProvider;
+use App\Modules\Core\Contracts\AuditLogger;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Support\Calendar\ColombianHolidays;
+use Carbon\CarbonImmutable;
+
+/**
+ * «Enviar circularización ahora»: starts a company's circularization of the
+ * current month at once, when the close of the month before arrived early.
+ *
+ * It is the same run as the scheduled one: the slot of the month
+ * (CircularizationRun::slotOf), so the unique company + kind + slot of
+ * cobro_runs keeps it to one run a month and cobro:circularizacion skips
+ * that company. It follows the scheduled rules: the closing snapshot, the
+ * company's copies and exclusions (those active today) and the draft hold.
+ * Each start goes to the audit log ("cobro.circularization.manual_started",
+ * with the company, the month and the cutoff; the logger adds the user).
+ */
+final class ManualCircularization
+{
+    public const string AUDIT_ACTION = 'cobro.circularization.manual_started';
+
+    public function __construct(
+        private readonly RunDefinitions $definitions,
+        private readonly RunPlanner $planner,
+        private readonly AuditLogger $audit,
+        private readonly ColombianHolidays $holidays,
+    ) {}
+
+    /**
+     * What a send now would do for $company; the blockers in order: the
+     * draft hold, a run of the month already started, a missing close.
+     */
+    public function check(CompanyCode $company): ManualSend
+    {
+        $definition = $this->definition();
+        $slot = CircularizationRun::slotOf(CarbonImmutable::now(), $this->holidays);
+        $close = CircularizationRun::closeBefore($slot);
+        $blocked = fn (ManualBlocker $blocker): ManualSend => new ManualSend($company, $slot, $close, $blocker);
+
+        if (! $definition->sendsOnSchedule()) {
+            return $blocked(ManualBlocker::Draft);
+        }
+
+        if ($this->planner->hasStarted($definition, $company, $slot)) {
+            return $blocked(ManualBlocker::Started);
+        }
+
+        $cutoff = $definition->cutoffFor($company, $slot);
+
+        if ($cutoff === null) {
+            return $blocked(ManualBlocker::NoClose);
+        }
+
+        $planned = $this->planner->plan($definition, $company, self::today(), $cutoff);
+        $pending = count(array_filter($planned, fn (PlannedItem $item): bool => $item->status === ItemStatus::Pending));
+
+        return new ManualSend($company, $slot, $close, pending: $pending);
+    }
+
+    /**
+     * Starts the run $send checked, by $userId; null when $send is blocked
+     * or another process started it first.
+     */
+    public function start(ManualSend $send, int $userId): ?Run
+    {
+        if (! $send->canSend()) {
+            return null;
+        }
+
+        $definition = $this->definition();
+        $run = $this->planner->start($definition, $send->company, $send->slot, $userId, $send->close, self::today());
+
+        if ($run !== null) {
+            $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
+                'company' => $send->company->value,
+                'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
+                'cutoff' => $send->close->toDateString(),
+            ]);
+        }
+
+        return $run;
+    }
+
+    private function definition(): RunDefinition
+    {
+        return $this->definitions->for(RunKind::Circularization);
+    }
+
+    private static function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now(CobroServiceProvider::TIMEZONE)->startOfDay();
+    }
+}

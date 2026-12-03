@@ -4,6 +4,7 @@ namespace App\Modules\Cobro\Http\Controllers;
 
 use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Circularizacion\CircularizationRun;
+use App\Modules\Cobro\Circularizacion\ManualCircularization;
 use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Domain\Runs\NoticeData;
 use App\Modules\Cobro\Domain\Runs\PlannedItem;
@@ -36,7 +37,9 @@ use Illuminate\Support\Facades\Log;
  *   its status (pending, without e-mail, excluded), the next scheduled
  *   moment, the cutoff of the cartera it reads (for the circularization,
  *   the closing snapshot the next run needs, or the latest load with a
- *   notice while it has not arrived) and the latest runs;
+ *   notice while it has not arrived) and the latest runs; for the
+ *   circularization and cobro.manage, «Enviar circularización ahora»
+ *   (ManualCircularization::check());
  * - GET  …/{empresa}/correo/{cliente}: one client's mail as it would leave;
  * - POST …/{empresa}/prueba: mails one client's message, marked as a test,
  *   to the signed-in user only.
@@ -56,6 +59,7 @@ final class RunPreviewController
         private readonly CurrentCompany $currentCompany,
         private readonly CarteraRepository $cartera,
         private readonly MailSender $sender,
+        private readonly ManualCircularization $manual,
     ) {}
 
     public function show(Request $request): View
@@ -97,6 +101,9 @@ final class RunPreviewController
                 ? CircularizationRun::closeBefore($nextRunAt)
                 : null,
             'runs' => Run::query()->where('company', $company->code)->where('kind', $definition->kind())->orderByDesc('scheduled_for')->limit(5)->get(),
+            'sendNow' => $definition->kind() === RunKind::Circularization && $request->user()?->can('cobro.manage') === true
+                ? $this->manual->check($company->code)
+                : null,
         ]);
     }
 
