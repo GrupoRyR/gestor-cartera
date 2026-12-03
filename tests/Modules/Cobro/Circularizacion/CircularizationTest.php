@@ -6,6 +6,7 @@ use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Domain\Runs\RunStatus;
 use App\Modules\Cobro\Infrastructure\Copies\CopyStore;
+use App\Modules\Cobro\Infrastructure\Persistence\Exclusion;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
 use App\Modules\Core\Contracts\Data\OutgoingMail;
@@ -104,6 +105,14 @@ it('mails neither excluded clients nor clients without an e-mail', function () {
     ])->sort()->values()->all())
         ->and(cobroCircularizationItem($this->portfolio->andinas->summary->id)->status)->toBe(ItemStatus::NoEmail)
         ->and(cobroCircularizationItem($this->portfolio->excluido->summary->id)->status)->toBe(ItemStatus::Excluded);
+});
+
+it('applies only the exclusions of the circularization', function () {
+    Exclusion::query()->where('run_kind', RunKind::Circularization)->delete();
+
+    $this->artisan('cobro:circularizacion')->assertSuccessful();
+
+    expect(cobroCircularizationItem($this->portfolio->excluido->summary->id)->status)->toBe(ItemStatus::Sent);
 });
 
 /**

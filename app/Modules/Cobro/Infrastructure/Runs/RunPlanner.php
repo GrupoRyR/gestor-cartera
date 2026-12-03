@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\Log;
  * Plans and starts runs.
  *
  * plan() is what a run would do right now (the preview): each candidate of
- * the definition, excluded when the exclusion list says so, without e-mail
- * when the client has no contact address, else pending.
+ * the definition, excluded when the exclusion list of its run says so,
+ * without e-mail when the client has no contact address, else pending.
  *
  * start() saves that plan as a run with one item per client and queues one
  * SendRunItem job per pending item. There is at most one run per company,
@@ -49,7 +49,7 @@ final class RunPlanner
     public function plan(RunDefinition $definition, CompanyCode $company, ?CarbonImmutable $today = null, ?CarbonImmutable $cutoff = null): array
     {
         $today ??= CarbonImmutable::now(CobroServiceProvider::TIMEZONE)->startOfDay();
-        $excluded = $this->exclusions->activeFor($company, $today);
+        $excluded = $this->exclusions->activeFor($company, $today, $definition->kind());
         $planned = [];
 
         foreach ($definition->candidates($company, $cutoff) as $candidate) {
