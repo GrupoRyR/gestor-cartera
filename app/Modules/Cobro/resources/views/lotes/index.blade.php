@@ -45,7 +45,7 @@
                 <x-ui.table :caption="__('cobro::lotes.tabla')" :caption-hidden="true" :columns="$columns">
                     @foreach ($runs as $run)
                         <tr data-run="{{ $run->id }}">
-                            <td><x-ui.date :value="$run->scheduled_for" :time="true" /></td>
+                            <td><x-ui.date :value="$run->started_at" :time="true" /></td>
                             <td>{{ $run->kind->label() }}</td>
                             @if ($isGroup)
                                 <td><x-ui.chip :dot="false">{{ $run->company->value }}</x-ui.chip></td>
@@ -57,7 +57,7 @@
                             <td data-align="end">{{ $number($run->excluido_count) }}</td>
                             <td data-align="end">{{ $number($run->fallido_count + $run->omitido_count) }}</td>
                             <td data-align="end">
-                                <x-ui.link-button :href="route('cobro.lotes.show', $run)" variant="ghost" icon="eye">{{ __('cobro::lotes.ver') }}<span data-visually-hidden> {{ __('cobro::lotes.ver_de', ['fecha' => DateFormat::date($run->scheduled_for)]) }}</span></x-ui.link-button>
+                                <x-ui.link-button :href="route('cobro.lotes.show', $run)" variant="ghost" icon="eye">{{ __('cobro::lotes.ver') }}<span data-visually-hidden> {{ __('cobro::lotes.ver_de', ['fecha' => DateFormat::date($run->started_at)]) }}</span></x-ui.link-button>
                             </td>
                         </tr>
                     @endforeach

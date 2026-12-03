@@ -107,7 +107,7 @@
                 <x-ui.table :caption="__('cobro::informe.tabla')" :caption-hidden="true" :columns="$columns">
                     @foreach ($items as $item)
                         <tr data-item="{{ $item->id }}">
-                            <td><x-ui.date :value="$item->run->scheduled_for" /></td>
+                            <td><x-ui.date :value="$item->run->started_at" /></td>
                             <td><x-ui.chip :dot="false">{{ $item->run->company->value }}</x-ui.chip></td>
                             <td>{{ $item->run->kind->label() }}</td>
                             <td class="min-w-44">
