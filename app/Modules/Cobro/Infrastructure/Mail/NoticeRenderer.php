@@ -20,9 +20,10 @@ use Carbon\CarbonImmutable;
  * Renders a collection mail: fills the template placeholders with the
  * client's data, splits the texts in paragraphs (blank lines) and renders
  * the mail view. Texts stay plain: html() escapes them and only turns
- * **text** into bold, so a value can never inject HTML. Every mail ends
- * with the company's signature ($signatureHtml in the view), whose images
- * travel as the RenderedMail's inline attachments.
+ * **text** into bold, so a value can never inject HTML. Every mail opens
+ * with the frame's company logo (MailLogo) and ends with the company's
+ * signature ($signatureHtml in the view); their images travel as the
+ * RenderedMail's inline attachments.
  */
 final class NoticeRenderer
 {
@@ -88,7 +89,8 @@ final class NoticeRenderer
             'draft' => $draft,
         ])->render();
 
-        return new RenderedMail($subject, $html, attachments: $signature['attachments']);
+        // In the order the HTML shows them: the frame's logo, then the signature.
+        return new RenderedMail($subject, $html, attachments: [MailLogo::attachment($company->code), ...$signature['attachments']]);
     }
 
     /**

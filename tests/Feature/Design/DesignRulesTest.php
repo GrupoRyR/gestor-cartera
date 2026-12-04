@@ -203,15 +203,15 @@ it('never hard-codes a company color in an e-mail: it comes from the palette', f
     }
 });
 
-it('adds no image to an e-mail but the PNGs of the Cobro signature, attached inline', function () {
-    $signature = app_path('Modules/Cobro/resources/views/correos/firma.blade.php');
+it('adds no image to an e-mail but the PNGs of the Cobro signature and frame logo, attached inline', function () {
+    $withImages = [app_path('Modules/Cobro/resources/views/correos/firma.blade.php'), app_path('Modules/Cobro/resources/views/components/correo.blade.php')];
 
     foreach (mailViews() as $path) {
         $source = (string) file_get_contents($path);
 
         expect($source)->not->toMatch('/background-image|url\(/i', "{$path} adds a background image.");
 
-        if ($path !== $signature) {
+        if (! in_array($path, $withImages, true)) {
             expect($source)->not->toMatch('/<img\b/i', "{$path} adds an image.");
 
             continue;

@@ -14,20 +14,19 @@
     escaped them); $signatureHtml: the rendered cobro::correos.firma;
     $test; $draft.
 
-    Brand v2 colors, inline only (mail clients ignore stylesheets): the
-    company header is the BrandPalette button behind white text (4.51:1
-    Segurex), the light one the tint behind ink (9.80:1 SDC); the company
-    name in ink, the deep color for titles and key data; the brand's error
-    red #b42318 (6.57:1 on white) for the notice; the neutral gray #e3e0dd
-    for lines. Never the accent as text.
+    In the brand frame (<x-cobro::correo>, design C), with brand v2 colors
+    inline only (mail clients ignore stylesheets): the table header is
+    #f5f4f3 behind the palette text (6.38:1 Segurex, 10.47:1 SDC) with a
+    2 px line in the accent; the company name in ink, the deep color for
+    titles and key data; the brand's error red #b42318 (6.57:1 on white)
+    for the notice; the neutral gray #e3e0dd for lines. Never the accent
+    as text.
 --}}
 @php
     $palette = $company->palette;
     $columns = CircularizationTable::columns($company->code);
-    $brandHeader = CircularizationTable::headerStyle($company->code) === CircularizationTable::HEADER_BRAND;
-    $head = $brandHeader
-        ? "background:{$palette->button};color:#ffffff;"
-        : "background:{$palette->tint};color:{$palette->ink};";
+    // Design C: light header with a 2 px line in the company accent.
+    $head = "background:#f5f4f3;color:{$palette->text};border-bottom:2px solid {$palette->accent};";
     $cell = 'padding:4px 6px;border:1px solid #e3e0dd;font-size:12px;';
     // Only names may wrap; codes, dates, days and amounts stay on one line.
     $wrapping = ['comercial', 'razon_social', 'unidad_negocio'];
@@ -47,7 +46,7 @@
     };
     $notice = ClosingNotice::for($company->code, $data->cutoffDate);
 @endphp
-<x-cobro::correo :company="$company" :title="$subject" :test="$test" :draft="$draft" :framed="false">
+<x-cobro::correo :company="$company" :title="$subject" :test="$test" :draft="$draft">
     @foreach ($introHtml as $paragraph)
         <p style="margin:0 0 14px;">{!! $paragraph !!}</p>
     @endforeach
@@ -63,7 +62,7 @@
         </thead>
         <tbody>
             @foreach ($data->invoices as $invoice)
-                <tr style="background:#ffffff;">
+                <tr>
                     @foreach ($columns as $column)
                         <td align="{{ $column['align'] }}" style="{{ $cell }}{{ in_array($column['key'], $wrapping, true) ? '' : 'white-space:nowrap;' }}">{{ $value($column['key'], $invoice) }}</td>
                     @endforeach

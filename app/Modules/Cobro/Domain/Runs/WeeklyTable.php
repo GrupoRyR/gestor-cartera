@@ -13,16 +13,6 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 final class WeeklyTable
 {
     /**
-     * Header style: the company's button color behind white text.
-     */
-    public const string HEADER_BRAND = 'brand';
-
-    /**
-     * Header style: light grey behind dark text.
-     */
-    public const string HEADER_NEUTRAL = 'neutral';
-
-    /**
      * @return list<array{key: string, label: string, align: 'left'|'right'|'center'}>
      */
     public static function columns(CompanyCode $company): array
@@ -57,10 +47,5 @@ final class WeeklyTable
                 $right('total', 'Total'),
             ],
         };
-    }
-
-    public static function headerStyle(CompanyCode $company): string
-    {
-        return $company === CompanyCode::SGX ? self::HEADER_BRAND : self::HEADER_NEUTRAL;
     }
 }

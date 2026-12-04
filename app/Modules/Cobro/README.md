@@ -127,6 +127,17 @@ Las copias solo pueden ir a los dominios de `config('cobro.copy_domains')` (`seg
 - `/cobro/copias` rechaza los correos de otros dominios con el mensaje «Solo se permiten copias a correos de segurex.com o derivadoscol.com: …» y muestra esos dominios en la ayuda de cada campo.
 - Justo antes de enviar, `SendRunItem` quita de la copia cualquier otro correo: filas guardadas antes de esta regla o un asesor de SAP con otro dominio. Deja un aviso `cobro.copies.dropped` en el registro con la empresa, el envío, cuántos correos quitó y solo sus dominios (no las direcciones, por minimización de datos de la Ley 1581). `GraphMailSender` no filtra, porque lo comparten otros módulos.
 
+## Marco del correo
+
+El cobro semanal y la circularización van en el mismo marco (`resources/views/components/correo.blade.php`), el diseño C «Membrete del manual» que eligió el usuario:
+
+- **Encabezado:** una franja delgada en el color de encabezado de la paleta (el gris de la marca `#58595B` en Segurex, el azul profundo en Derivados) con el logo de la empresa y, debajo, una línea de 3 px en su color de acento (naranja en Segurex, azul en Derivados; nunca los dos). Segurex usa su logo blanco; Derivados, su logo a color, que trae su propia placa blanca.
+- **Logo en línea:** los PNG están en `resources/marca/` (`segurex-blanco.png`, `sdc.png`). `Infrastructure/Mail/MailLogo.php` da su `contentId` (`sgx-membrete`, `sdc-membrete`) y su tamaño fijo, y `NoticeRenderer` lo adjunta en línea antes de las imágenes de la firma. Outlook bloquea las imágenes remotas, por eso no se usa una URL.
+- **Sin fondo fijo:** ni el cuerpo, ni la columna, ni las filas de la tabla llevan color de fondo (solo las facturas vencidas del cobro semanal, en rojo claro), así que el correo toma el de Outlook en modo claro u oscuro. El texto va en el color de texto de la empresa.
+- **Tablas:** encabezado claro `#f5f4f3` con una línea de 2 px en el acento y líneas `#e3e0dd`.
+- **Pie:** una línea `#e3e0dd` y el texto en `#6a6b6e`.
+- Los avisos de prueba y de borrador quedan bajo la franja.
+
 ## Firma del correo
 
 El cobro semanal, la circularización y las respuestas desde la app terminan con la firma de cartera de su empresa, con sus imágenes. En `/cobro/firma` (`cobro.manage`) se cambian, por empresa, los datos de la persona: nombre, cargo, móvil y extensión del PBX. Así, cuando otra persona lleve la cartera, no hay que tocar código.
@@ -206,7 +217,7 @@ Protecciones de `GraphClient`:
 
 **Enviar circularización ahora.** Si el cierre llega antes del quinto día hábil, quien tenga `cobro.manage` envía la circularización del mes de una empresa desde su vista previa, después de confirmar cuántos clientes la reciben (`Circularizacion/ManualCircularization.php`). Es el mismo envío del mes: se guarda con el día programado (`cobro_runs` es único por empresa, tipo y fecha programada), así que ese día `cobro:circularizacion` no la envía de nuevo para esa empresa y lo deja en el registro (`Log::info`). Sigue las reglas del envío programado: la foto del cierre del mes anterior, las copias de la empresa, sus exclusiones de la circularización activas el día en que sale y el borrador. El botón queda desactivado, con el motivo, si el envío está en borrador, si la circularización del mes ya se envió o se está enviando, o si la foto del cierre no ha llegado. Cada envío queda en la auditoría como `cobro.circularization.manual_started`, con la empresa, el mes y el corte, en la misma transacción que guarda el envío: si la auditoría falla, no se guarda ni sale nada y la pantalla lo avisa. El cobro semanal no tiene este botón. El envío guarda el día programado solo para la regla de uno al mes; el informe de cobro, el de entrega y la descarga lo fechan y lo filtran por el día en que salió (`cobro_runs.started_at`), así que aparece desde ese día.
 
-El correo (`resources/views/circularizacion/estado-cartera.blade.php`) copia el formato que cada empresa envía hoy, sin el marco de la marca, como el cobro semanal:
+El correo (`resources/views/circularizacion/estado-cartera.blade.php`) copia los textos y la tabla que cada empresa envía hoy, dentro del mismo marco de la marca que el cobro semanal (ver «Marco del correo»):
 
 - Asunto `Circularización de Cartera – Corte al {fecha_cierre}` en Segurex y `… Corte al {fecha_cierre_del}` en Derivados. `{fecha_cierre}` es la fecha de corte en letras, por ejemplo «31 de mayo de 2026», y `{fecha_cierre_del}` la misma con «del», «31 de mayo del 2026» (las dos dan «—» si no hay corte); `{fecha_corte}` sigue siendo DD/MM/AAAA.
 - Textos de cada empresa, palabra por palabra (con «usted», como los escriben), en `resources/lang/es/plantillas.php` (`por_defecto.circularizacion.SGX` y `.SDC`). La pantalla de plantillas todavía edita solo el cobro semanal.
@@ -215,7 +226,7 @@ El correo (`resources/views/circularizacion/estado-cartera.blade.php`) copia el 
 - Al final, la firma de cartera de la empresa, igual que en el cobro semanal (ver «Firma del correo»).
 - Copias (CC): las mismas del cobro semanal de la empresa (ver «Copias del cobro semanal y de la circularización»).
 
-Quedan por fuera las columnas Mora y Moneda, la marca de importancia alta, los logos y los íconos de redes: la cartera no trae esos datos y el contrato de envío no admite importancia ni imágenes. No se escribe un «COP» fijo ni se deduce «Corriente».
+Quedan por fuera las columnas Mora y Moneda, la marca de importancia alta y los logos de la tabla original: la cartera no trae esos datos y el contrato de envío no admite importancia. El logo de la empresa va en el encabezado del marco. No se escribe un «COP» fijo ni se deduce «Corriente».
 
 `cobro.circularizacion.draft` se conserva para un formato futuro en revisión: en `true` el envío programado no sale y los correos dicen «Borrador»; `--aun-en-borrador` permite probar el motor.
 

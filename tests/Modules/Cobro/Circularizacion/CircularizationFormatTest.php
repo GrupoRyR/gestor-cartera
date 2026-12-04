@@ -140,13 +140,15 @@ it('puts the Derivados business unit after the NIT', function () {
         ->toContain('18004288 INDUSTRIAL CN0842 GOMEZ GOMEZ JOSE GREGORIO 8736 30/10/2026 30 DIAS 29/11/2026 -29 $ 3.540.295');
 });
 
-it('colors the Segurex header with the brand button and the Derivados header with the brand tint', function () {
-    $sdc = BrandPalette::official(CompanyCode::SDC);
+it('gives the table a light header with a line in the company accent', function (CompanyCode $company) {
+    $palette = BrandPalette::official($company);
 
-    expect(cobroCircRender(CompanyCode::SGX)->html)->toContain('background:'.BrandPalette::official(CompanyCode::SGX)->button.';color:#ffffff;')
-        ->and(cobroCircRender(CompanyCode::SDC)->html)->toContain('background:'.$sdc->tint.';color:'.$sdc->ink.';')
-        ->not->toContain('background:#fde7e4;');
-});
+    expect(cobroCircRender($company)->html)->toContain('background:#f5f4f3;color:'.$palette->text.';border-bottom:2px solid '.$palette->accent.';')
+        ->not->toMatch('/<t[hd][^>]*color:#ffffff;/')
+        ->not->toContain('background:#fde7e4;')
+        // Rows take the client's background (light or dark mode).
+        ->not->toContain('background:#ffffff');
+})->with([CompanyCode::SGX, CompanyCode::SDC]);
 
 it('sets the mail in Helvetica, with the company text color and its deep color for the title', function (CompanyCode $company) {
     $html = cobroCircRender($company)->html;
@@ -201,7 +203,7 @@ it('signs the Segurex mail with the company data and its legal notice', function
         ->toContain('<a href="https://www.segurex.com" style="color:'.$palette->ink.';font-weight:bold;">www.segurex.com</a>')
         ->toContain('<a href="mailto:ventas@segurex.com"')
         ->toContain('<strong>Aviso legal:</strong>')
-        ->not->toContain($palette->accent);
+        ->not->toContain('color:'.$palette->accent);
 });
 
 it('sends the Derivados mail without the notice or the legal notice', function () {
@@ -213,13 +215,14 @@ it('sends the Derivados mail without the notice or the legal notice', function (
         ->not->toContain('Aviso legal');
 });
 
-it('reads like a plain mail, without the brand frame or a draft mark', function (CompanyCode $company) {
+it('uses the brand frame, without a draft mark', function (CompanyCode $company) {
     $mail = cobroCircRender($company);
 
     expect($mail->subject)->not->toContain('[Borrador]')
         ->and($mail->html)->not->toContain('data-banner="borrador"')
         ->not->toContain('data-banner="prueba"')
-        ->not->toContain('data-marco="empresa"');
+        ->toContain('data-marco="empresa"')
+        ->toContain('data-membrete="'.$company->value.'"');
 })->with([CompanyCode::SGX, CompanyCode::SDC]);
 
 it('marks a test send in the subject and the body', function () {

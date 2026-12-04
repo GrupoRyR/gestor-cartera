@@ -111,8 +111,13 @@ it('lists every open invoice in the Segurex columns, overdue highlighted, with t
         ->toContain('$ 18.944.547')
         ->and(substr_count($html, 'data-overdue="1"'))->toBe(1)
         ->and(substr_count($html, 'data-overdue="0"'))->toBe(2)
-        ->and($html)->toContain('background:'.$palette->button.';color:#ffffff;')
+        // Design C: light header with a line in the accent (6.38:1 for the Segurex gray on #f5f4f3).
+        ->and($html)->toContain('background:#f5f4f3;color:'.$palette->text.';border-bottom:2px solid '.$palette->accent.';')
+        ->not->toMatch('/<t[hd][^>]*color:#ffffff;/')
         ->toContain('data-overdue="1" style="background:#fde7e4;"')
+        // Other rows take the client's background (light or dark mode).
+        ->toContain('data-overdue="0">')
+        ->not->toContain('background:#ffffff')
         ->not->toContain('Mora')
         ->not->toContain('Moneda');
 });
@@ -134,8 +139,8 @@ it('writes the Derivados texts and columns, with the business unit', function ()
         ])
         ->and($text)->toContain('13846973-1 DISTRIBUCION CN0294 GALVIS ANAYA JUAN DE JESUS 9952 26/08/2026 30 DIAS 26/09/2026 11 $ 4.732.906')
         ->not->toContain('JENNY ROCIO')
-        // The light header of the original, in the brand tint with the deep blue: 9.80:1.
-        ->and($mail->html)->toContain('background:'.$palette->tint.';color:'.$palette->ink.';');
+        // The same light header as Segurex, with the Derivados accent.
+        ->and($mail->html)->toContain('background:#f5f4f3;color:'.$palette->text.';border-bottom:2px solid '.$palette->accent.';');
 });
 
 it('sets the mail in Helvetica, with the company text color and its deep color for the title', function (CompanyCode $company) {
@@ -148,6 +153,12 @@ it('sets the mail in Helvetica, with the company text color and its deep color f
         ->not->toContain('Arial,Helvetica,sans-serif')
         // The only images are the signature's, inline (cid:).
         ->not->toMatch('/<img\b(?![^>]*\bsrc="cid:)/i');
+})->with([CompanyCode::SGX, CompanyCode::SDC]);
+
+it('uses the same brand frame as the circularization', function (CompanyCode $company) {
+    expect(cobroFormatRender($company)->html)->toContain('data-marco="empresa"')
+        ->toContain('data-membrete="'.$company->value.'"')
+        ->toContain('data-pie="empresa"');
 })->with([CompanyCode::SGX, CompanyCode::SDC]);
 
 it('names several overdue invoices and their due dates in one sentence', function () {
