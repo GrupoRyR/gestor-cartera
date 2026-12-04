@@ -93,9 +93,12 @@ it('shows the company images inline, each one attached under its content id', fu
     foreach ($mail->attachments as $attachment) {
         expect($attachment->isInline())->toBeTrue()
             ->and($attachment->contentType)->toBe('image/png')
-            ->and($attachment->filename)->toBe(basename($files[$attachment->contentId]))
+            // Named after its content id, so no two attachments share a name (sdc.png twice in Derivados).
+            ->and($attachment->filename)->toBe($attachment->contentId.'.png')
             ->and($attachment->content)->toBe(file_get_contents(app_path('Modules/Cobro/resources/'.$files[$attachment->contentId])));
     }
+
+    expect(array_map(fn (MailAttachment $attachment): string => $attachment->filename, $mail->attachments))->toBe(array_values(array_unique(array_map(fn (MailAttachment $attachment): string => $attachment->filename, $mail->attachments))));
 
     // Every image has its size and a text for clients that block images.
     preg_match_all('/<img\b[^>]*>/i', $mail->html, $images);

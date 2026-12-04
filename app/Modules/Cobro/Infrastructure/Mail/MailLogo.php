@@ -40,7 +40,9 @@ final class MailLogo
     }
 
     /**
-     * The inline attachment the frame's cid: refers to.
+     * The inline attachment the frame's cid: refers to, named after its
+     * content id: a client that lists inline images must not show two
+     * sdc.png files (the Derivados signature image has that name).
      */
     public static function attachment(CompanyCode $company): MailAttachment
     {
@@ -49,7 +51,7 @@ final class MailLogo
         $bytes = is_file($path) ? file_get_contents($path) : false;
 
         return new MailAttachment(
-            $file,
+            "{$cid}.png",
             'image/png',
             $bytes === false ? throw new RuntimeException("The mail logo {$file} is missing.") : $bytes,
             contentId: $cid,
