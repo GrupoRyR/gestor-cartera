@@ -5,6 +5,7 @@ namespace App\Modules\Core\Infrastructure\Companies;
 use App\Modules\Core\Contracts\Data\BrandPalette;
 use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Domain\Status\StatusParameters;
 use App\Modules\Core\Infrastructure\Persistence\CompanyRecord;
 
@@ -69,11 +70,26 @@ final class CompanyCatalog
                     name: $row->name ?? $code->label(),
                     graceDays: $graceDays,
                     palette: BrandPalette::official($code),
+                    features: self::features($code),
                 ),
                 'parameters' => new StatusParameters($graceDays, $dueSoonDays),
             ];
         }
 
         return $this->entries = $entries;
+    }
+
+    /**
+     * The features config('core.companies.<CODE>.features') turns on, in
+     * CompanyFeature order; a missing one is off.
+     *
+     * @return list<CompanyFeature>
+     */
+    private static function features(CompanyCode $code): array
+    {
+        return array_values(array_filter(
+            CompanyFeature::cases(),
+            fn (CompanyFeature $feature): bool => config("core.companies.{$code->value}.features.{$feature->value}") === true,
+        ));
     }
 }

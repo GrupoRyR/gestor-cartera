@@ -9,9 +9,34 @@ return [
     // these. grace_days: days after an invoice's due date before it counts
     // as overdue for the status. due_soon_days: days before the due date
     // that make a client "due soon".
+    //
+    // features: what each company uses of the app (Contracts\Enums\CompanyFeature).
+    // soportes: payment supports; advisor_portal: advisors see their own
+    // portfolio; comisiones: commissions; advisor_writes_commitments: the
+    // client's advisor writes its payment commitments (otherwise the portfolio
+    // analyst or manager does). Only a literal true turns a feature on: a
+    // missing one, or any other value (1, "true"), is off.
     'companies' => [
-        'SGX' => ['grace_days' => 15, 'due_soon_days' => 5],
-        'SDC' => ['grace_days' => 5, 'due_soon_days' => 5],
+        'SGX' => [
+            'grace_days' => 15,
+            'due_soon_days' => 5,
+            'features' => [
+                'soportes' => true,
+                'advisor_portal' => true,
+                'comisiones' => true,
+                'advisor_writes_commitments' => true,
+            ],
+        ],
+        'SDC' => [
+            'grace_days' => 5,
+            'due_soon_days' => 5,
+            'features' => [
+                'soportes' => false,
+                'advisor_portal' => false,
+                'comisiones' => false,
+                'advisor_writes_commitments' => false,
+            ],
+        ],
     ],
 
     // Only e-mails of these domains are matched with SAP advisors at sign-in,

@@ -122,6 +122,7 @@ final class FakeCurrentCompany implements CurrentCompany
             name: $code->label(),
             graceDays: $this->graceDays[$code->value],
             palette: BrandPalette::official($code),
+            features: Make::features($code),
         );
     }
 }

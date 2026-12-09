@@ -176,6 +176,18 @@ La tabla `companies` (llave `code`: `SGX` o `SDC`) guarda el nombre y los parám
 
 Si falta la fila de una empresa, usa los valores de `config('core.companies')` y la etiqueta del enum.
 
+**Funciones por empresa.** `config('core.companies.<CODE>.features')` dice qué usa cada empresa de la plataforma; no están en la tabla ni en la pantalla Parámetros. `Contracts\Enums\CompanyFeature` las nombra:
+
+| Función | Valor | SGX | SDC |
+|---|---|---|---|
+| `Soportes` | `soportes` | sí | no |
+| `AdvisorPortal` | `advisor_portal` | sí | no |
+| `Comisiones` | `comisiones` | sí | no |
+| `AdvisorWritesCommitments` | `advisor_writes_commitments` | sí | no |
+
+- `CompanyCatalog` las pone en `Company::$features`; una que falta en la configuración está apagada. Los demás módulos preguntan con `$company->has(CompanyFeature::Soportes)` o, para las empresas a la vista, `CompanyFeature::Soportes->inAny($currentCompany->scope())`.
+- El middleware de ruta `company.feature:<valor>` (`Http\Middleware\EnsureCompanyFeature`, alias que registra Core) responde 404, como si la página no existiera, cuando a todas las empresas a la vista (`CurrentCompany::scope()`, así que sigue al selector de empresa) les falta la función (`CompanyFeature::isOffIn()`). En la vista de grupo basta con que una la tenga. Un usuario que no trabaja en ninguna empresa (un rol solo de módulo, como el aprobador de Comisiones, que se da por consola sin empresas) pasa: deciden los permisos de la ruta, como antes. Va después de `auth`. Para ocultar una entrada del menú con la misma regla, el módulo define una habilidad del Gate (por ejemplo `menu:soportes.view`) que pide el permiso y `! $feature->isOffIn($currentCompany->scope())`.
+
 **Pantalla Parámetros.** Para administradores (TI, «Usuarios, parámetros y buzones» en A.5) y para el gerente de cartera, que ajusta las reglas de estado de la cartera: el permiso `core.companies.manage`, que `CorePermissionSeeder` da a `admin` y a `gerente_cartera`. Aparece en el menú como «Parámetros», en el grupo «Administración», después de «Equipo» (`order: 910`), así que el inicio de un administrador sigue siendo Equipo. El gerente de cartera ve «Parámetros» sin «Equipo»; mientras ningún otro módulo le registre una pantalla, `HomeController` lo lleva a Parámetros como su inicio. La pantalla muestra y edita las dos empresas, sin importar las empresas asignadas al usuario. Los demás roles (`analista_cartera`, `asesor`, `gerente_comercial`, `tesoreria`) reciben 403 en todas sus rutas y los invitados van a `/login`.
 
 | Ruta | Nombre | Hace |
