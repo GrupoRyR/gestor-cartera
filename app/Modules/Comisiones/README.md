@@ -2,6 +2,14 @@
 
 Liquidación mensual de comisiones de Segurex (SGX): el analista calcula con las ventas, recaudos y cruces de SAP, el presupuesto y las capturas manuales; el aprobador revisa y aprueba; se cierra el período y salen el consolidado, los PDF de recaudo y el archivo de nómina. Todo queda en la bitácora del módulo (`/comisiones/auditoria`).
 
+## Solo Segurex
+
+Soluciones y Derivados (SDC) no liquida comisiones: `config('core.companies.SDC.features.comisiones')` está apagada (`CompanyFeature::Comisiones`).
+
+- Todas las rutas web llevan `company.feature:comisiones`: con SDC seleccionada responden 404. Con SGX o en la vista de grupo, nada cambia.
+- Las entradas del menú piden la habilidad `menu:<permiso>` (por ejemplo `menu:comisiones.view`): el permiso, salvo cuando a todas las empresas a la vista les falta la función.
+- Los roles del módulo (`comisiones_aprobador`, `comisiones_consulta`) se dan por consola sin empresas: su alcance está vacío y conservan el menú y las páginas, como antes.
+
 ## Dónde está cada cosa
 
 | Qué | Dónde |
