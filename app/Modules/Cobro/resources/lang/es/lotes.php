@@ -11,6 +11,17 @@ return [
         'todos' => 'Todos',
     ],
 
+    // How each company inbox was last read (cobro_mailbox_cursors).
+    'buzones' => [
+        'etiqueta' => 'Lectura de los buzones',
+        'leido' => 'Buzón de :empresa (:buzon): leído el :fecha.',
+        'nunca' => 'El buzón de :empresa (:buzon) todavía no se ha leído.',
+        'detenido' => 'El buzón de :empresa (:buzon) no se lee desde el :fecha. Las respuestas y los rebotes nuevos no llegan a la app.',
+        'fallo' => 'No se pudo leer el buzón de :empresa (:buzon).',
+        'ultima_correcta' => 'Última lectura correcta: :fecha. Mientras falle, las respuestas y los rebotes nuevos no llegan a la app. Detalle:',
+        'sin_lectura_correcta' => 'Nunca se ha leído bien. Detalle:',
+    ],
+
     'tabla' => 'Envíos de cobro',
     'columnas' => [
         'fecha' => 'Fecha',
