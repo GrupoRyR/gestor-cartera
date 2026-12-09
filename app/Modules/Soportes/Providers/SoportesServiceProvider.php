@@ -3,6 +3,8 @@
 namespace App\Modules\Soportes\Providers;
 
 use App\Models\User;
+use App\Modules\Core\Contracts\CurrentCompany;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Soportes\Application\Inbox\VisibleReceipts;
 use App\Modules\Soportes\Http\Policies\ReceiptPolicy;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
@@ -21,9 +23,19 @@ use Illuminate\Support\Facades\Gate;
  */
 final class SoportesServiceProvider extends ModuleServiceProvider
 {
+    /**
+     * The ability of the menu entry: soportes.view unless the companies in
+     * view all lack payment supports (core.companies.<CODE>.features,
+     * CompanyFeature::isOffIn()): SDC alone.
+     */
+    public const string MENU = 'menu:soportes.view';
+
     protected function bootModule(): void
     {
         Gate::policy(Receipt::class, ReceiptPolicy::class);
+
+        Gate::define(self::MENU, fn (User $user): bool => $user->can('soportes.view')
+            && ! CompanyFeature::Soportes->isOffIn($this->app->make(CurrentCompany::class)->scope()));
     }
 
     /**
@@ -40,7 +52,7 @@ final class SoportesServiceProvider extends ModuleServiceProvider
                 label: __('soportes::bandeja.menu'),
                 route: 'soportes.index',
                 icon: 'document',
-                permission: 'soportes.view',
+                permission: self::MENU,
                 group: 'Cartera',
                 order: 45,
                 activePattern: 'soportes.*',

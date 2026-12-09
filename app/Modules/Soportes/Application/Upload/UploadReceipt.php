@@ -5,8 +5,10 @@ namespace App\Modules\Soportes\Application\Upload;
 use App\Models\User;
 use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\CarteraRepository;
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientDetail;
 use App\Modules\Core\Contracts\Data\Invoice;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Soportes\Domain\Exceptions\ReceiptRefused;
 use App\Modules\Soportes\Domain\ReceiptStatus;
 use App\Modules\Soportes\Infrastructure\Files\ReceiptStorage;
@@ -37,15 +39,22 @@ final readonly class UploadReceipt
         private OpenInvoices $open,
         private ReceiptStorage $storage,
         private AuditLogger $audit,
+        private CurrentCompany $current,
     ) {}
 
     /**
-     * @throws ReceiptRefused When the client is out of scope, a document is not an open invoice
-     *                        of the client, or a file is not really a PDF, JPG or PNG.
+     * @throws ReceiptRefused When the client is out of scope or of a company without payment
+     *                        supports (SDC), a document is not an open invoice of the client,
+     *                        or a file is not really a PDF, JPG or PNG.
      */
     public function handle(NewReceipt $input, User $uploader): Receipt
     {
-        $client = $this->cartera->client($input->clientId) ?? throw ReceiptRefused::clientNotFound($input->clientId);
+        $client = $this->cartera->client($input->clientId);
+
+        if ($client === null || ! $this->current->of($client->summary->company)->has(CompanyFeature::Soportes)) {
+            throw ReceiptRefused::clientNotFound($input->clientId);
+        }
+
         $invoices = $this->invoices($input);
 
         foreach ($input->files as $file) {

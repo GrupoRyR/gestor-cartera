@@ -150,9 +150,10 @@ describe('who may review', function () {
 
     it('keeps out a reviewer of another company', function () {
         $receipt = soportesReviewReceipt();
+        // A reviewer of SDC alone: SDC has no payment supports, so the route is gone.
         app()->instance(CurrentCompany::class, new FakeCurrentCompany(CompanyCode::SDC, [CompanyCode::SDC]));
 
-        soportesDecide($this->analyst, $receipt, 'aplicar')->assertForbidden();
+        soportesDecide($this->analyst, $receipt, 'aplicar')->assertNotFound();
 
         expect($receipt->refresh()->status)->toBe(ReceiptStatus::Pending);
     });
