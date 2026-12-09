@@ -4,6 +4,7 @@ use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Infrastructure\Persistence\PortfolioLoadRecord;
+use App\Modules\Core\Infrastructure\Portfolio\SnapshotClients;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Modules\Core\Support\CarteraRecords;
@@ -95,6 +96,7 @@ it('groups only the items of the client it reads', function () {
 
 it('reads the columns of the clients table once', function () {
     $closing = pinnedClosing();
+    (new ReflectionProperty(SnapshotClients::class, 'columns'))->setValue(null, []);
 
     $listings = array_filter(
         queriesOf(function () use ($closing): void {
@@ -106,5 +108,5 @@ it('reads the columns of the clients table once', function () {
         fn (string $sql): bool => str_contains($sql, 'pragma_table_xinfo') || str_contains(strtolower($sql), 'information_schema.columns'),
     );
 
-    expect(count($listings))->toBeLessThanOrEqual(1);
+    expect($listings)->toHaveCount(1);
 });
