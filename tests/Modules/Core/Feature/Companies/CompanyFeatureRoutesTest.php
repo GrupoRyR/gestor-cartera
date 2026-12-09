@@ -38,6 +38,24 @@ it('guards the routes of Soportes and Comisiones', function () {
     expect($features)->toContain(CompanyFeature::Soportes->value, CompanyFeature::Comisiones->value);
 });
 
+it('guards every route of the module with its feature, the API included', function (string $module, CompanyFeature $feature) {
+    $routes = array_values(array_filter(
+        Route::getRoutes()->getRoutes(),
+        fn (RoutingRoute $route): bool => str_starts_with((string) $route->getName(), $module.'.')
+            || preg_match('#^(api/)?'.$module.'(/|$)#', $route->uri()) === 1,
+    ));
+
+    expect($routes)->not->toBeEmpty();
+
+    foreach ($routes as $route) {
+        expect(in_array(EnsureCompanyFeature::ALIAS.':'.$feature->value, $route->gatherMiddleware(), true))
+            ->toBeTrue($route->uri().' is not guarded');
+    }
+})->with([
+    'Soportes' => ['soportes', CompanyFeature::Soportes],
+    'Comisiones' => ['comisiones', CompanyFeature::Comisiones],
+]);
+
 it('names only known features', function () {
     foreach (companyFeatureRoutes() as $guarded) {
         expect(CompanyFeature::tryFrom($guarded['feature']))
