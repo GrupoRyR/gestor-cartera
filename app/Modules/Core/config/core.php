@@ -14,7 +14,8 @@ return [
     // soportes: payment supports; advisor_portal: advisors see their own
     // portfolio; comisiones: commissions; advisor_writes_commitments: the
     // client's advisor writes its payment commitments (otherwise the portfolio
-    // analyst or manager does). A missing feature is off.
+    // analyst or manager does). Only a literal true turns a feature on: a
+    // missing one, or any other value (1, "true"), is off.
     'companies' => [
         'SGX' => [
             'grace_days' => 15,
