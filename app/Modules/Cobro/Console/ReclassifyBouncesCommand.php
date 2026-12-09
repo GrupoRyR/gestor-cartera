@@ -60,19 +60,32 @@ final class ReclassifyBouncesCommand extends Command
             ->when($since !== null, fn ($query) => $query->where('received_at', '>=', $since))
             ->orderBy('id');
 
-        foreach ($query->lazyById() as $message) {
-            $reviewed++;
-            $sent = $message->sentMessage;
-            $text = $message->body ?? $message->preview;
+        try {
+            foreach ($query->lazyById() as $message) {
+                $reviewed++;
+                $sent = $message->sentMessage;
+                $text = $message->body ?? $message->preview;
 
-            if ($sent === null || ! $bounces->storedReport($sync->envelope((string) $message->from_address, null, null, $message->company), $message->subject, $text, $sent->recipients)) {
-                continue;
+                if ($sent === null || ! $bounces->storedReport($sync->envelope((string) $message->from_address, null, null, $message->company), $message->subject, $text, $sent->recipients)) {
+                    continue;
+                }
+
+                if ($dryRun) {
+                    $changed[] = $message->id;
+
+                    continue;
+                }
+
+                if ($this->markBounced($message, $bounces, $sent->recipients)) {
+                    $changed[] = $message->id;
+                    event(new BounceLinked($message->refresh()));
+                }
             }
-
-            $changed[] = $message->id;
-
-            if (! $dryRun) {
-                $this->markBounced($message, $bounces, $sent->recipients);
+        } finally {
+            // Also when a BounceLinked listener fails: the bounces already
+            // saved stay audited.
+            if (! $dryRun && $changed !== []) {
+                $audit->record(self::AUDIT_ACTION, context: ['desde' => $since?->toDateString(), 'ids' => $changed]);
             }
         }
 
@@ -80,10 +93,6 @@ final class ReclassifyBouncesCommand extends Command
             $this->info(__('cobro::respuestas.reclasificar.prueba', ['cambios' => count($changed), 'revisados' => $reviewed]));
 
             return self::SUCCESS;
-        }
-
-        if ($changed !== []) {
-            $audit->record(self::AUDIT_ACTION, context: ['desde' => $since?->toDateString(), 'ids' => $changed]);
         }
 
         $this->info(__('cobro::respuestas.reclasificar.hecho', ['cambios' => count($changed), 'revisados' => $reviewed]));
@@ -107,30 +116,29 @@ final class ReclassifyBouncesCommand extends Command
         }
 
         try {
-            return CarbonImmutable::createFromFormat('!Y-m-d', $value, CobroServiceProvider::TIMEZONE) ?: false;
+            $date = CarbonImmutable::createFromFormat('!Y-m-d', $value, CobroServiceProvider::TIMEZONE);
         } catch (Throwable) {
             return false;
         }
+
+        // createFromFormat() rolls 2026-02-31 over into March.
+        return $date !== null && $date->format('Y-m-d') === $value ? $date : false;
     }
 
     /**
-     * Saves $message as a bounce, only while it is still a reply, and
-     * raises BounceLinked.
+     * Saves $message as a bounce, only while it is still a reply; whether
+     * it did.
      *
      * @param  list<string>  $recipients
      */
-    private function markBounced(InboundMessage $message, BounceDetector $bounces, array $recipients): void
+    private function markBounced(InboundMessage $message, BounceDetector $bounces, array $recipients): bool
     {
         $bounce = $bounces->read((string) $message->body, $message->preview, $recipients, [$message->mailbox]);
 
-        $updated = InboundMessage::query()->whereKey($message->id)->where('is_bounce', false)->update([
+        return InboundMessage::query()->whereKey($message->id)->where('is_bounce', false)->update([
             'is_bounce' => true,
             'bounce_reason' => $bounce->reason,
             'bounced_recipient' => $bounce->recipient,
-        ]);
-
-        if ($updated === 1) {
-            event(new BounceLinked($message->refresh()));
-        }
+        ]) === 1;
     }
 }

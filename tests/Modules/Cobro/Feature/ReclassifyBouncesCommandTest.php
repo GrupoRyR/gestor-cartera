@@ -160,4 +160,19 @@ it('reviews only the messages received from --desde, and refuses a bad date', fu
         ->assertSuccessful();
 
     $this->artisan('cobro:reclasificar-rebotes', ['--desde' => '01/11/2026'])->assertFailed();
+    $this->artisan('cobro:reclasificar-rebotes', ['--desde' => '2026-02-31'])->assertFailed();
+});
+
+it('audits the bounces it already saved when a listener fails', function () {
+    $report = cobroStoredReport();
+    cobroStoredReport();
+    Event::listen(BounceLinked::class, function (): void {
+        throw new RuntimeException('A listener failed.');
+    });
+
+    expect(fn () => $this->artisan('cobro:reclasificar-rebotes')->run())->toThrow(RuntimeException::class, 'A listener failed.');
+
+    expect($report->refresh()->is_bounce)->toBeTrue();
+
+    $this->fakes->audit->assertRecorded('cobro.bounces.reclassified', fn (AuditEntry $entry): bool => $entry->context === ['desde' => null, 'ids' => [$report->id]]);
 });
