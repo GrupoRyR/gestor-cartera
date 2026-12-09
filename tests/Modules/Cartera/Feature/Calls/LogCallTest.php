@@ -243,11 +243,17 @@ it('refuses a payment commitment in SGX, where the advisor writes them', functio
     expectNothingStored($this->fakes);
 });
 
-it('refuses a payment commitment to the portfolio manager', function () {
+it('lets the SDC portfolio manager agree a payment commitment too', function () {
     $client = sdcClient($this->fakes);
     $this->fakes->currentCompany->switchTo(CompanyCode::SDC);
 
-    expect(fn () => logCall(callInput($client->id, agreement: CallAgreement::PaymentCommitment), CarteraUsers::manager()))
+    $call = logCall(callInput($client->id, agreement: CallAgreement::PaymentCommitment), CarteraUsers::manager());
+
+    expect($call->agreement)->toBe(CallAgreement::PaymentCommitment);
+});
+
+it('refuses a payment commitment to the portfolio manager in SGX, where the advisor writes them', function () {
+    expect(fn () => logCall(callInput($this->client->id, agreement: CallAgreement::PaymentCommitment), CarteraUsers::manager()))
         ->toThrow(AuthorizationException::class);
 
     expectNothingStored($this->fakes);

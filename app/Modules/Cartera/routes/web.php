@@ -61,7 +61,8 @@ Route::middleware(['auth', 'can:cartera.view'])->group(function () {
 
     Route::get('compromisos', CommitmentInboxController::class)->name('compromisos.index');
 
-    // Writing commitments is the analyst's (cartera.commitments.write), and
+    // Writing commitments is the analyst's and the manager's
+    // (cartera.commitments.write), and
     // only for SDC clients: CompromisoService refuses the rest with a 403.
     Route::middleware('can:cartera.commitments.write')->controller(CommitmentController::class)->group(function () {
         Route::post('clientes/{client}/compromisos', 'store')->whereNumber('client')->name('compromisos.store');

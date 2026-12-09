@@ -32,8 +32,8 @@ use Illuminate\Validation\ValidationException;
  * CarteraRepository scope lets the user see; a client out of reach is
  * RecordNotFound. A payment commitment agreement is allowed only to whoever
  * writes the commitments of the client's company (CommitmentWriting and
- * cartera.commitments.write: the SDC analyst); the call stores no amount
- * or date, the commitment itself goes through CompromisoService.
+ * cartera.commitments.write: the SDC analyst or manager); the call stores
+ * no amount or date, the commitment itself goes through CompromisoService.
  *
  * Everything happens in one transaction: the call and copies of its
  * invoices, the entry in the client's log (GestionLogger, as the
