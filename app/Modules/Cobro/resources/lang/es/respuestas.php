@@ -103,4 +103,11 @@ return [
         'fallo' => ':empresa: no se pudo leer el buzón. Revisa el registro de errores.',
     ],
 
+    // cobro:reclasificar-rebotes.
+    'reclasificar' => [
+        'hecho' => 'Rebotes nuevos: :cambios de :revisados mensajes revisados.',
+        'prueba' => 'Prueba: se marcarían :cambios de :revisados mensajes revisados; no se cambió nada.',
+        'fecha_invalida' => 'La fecha de --desde debe ser AAAA-MM-DD, por ejemplo 2026-11-01.',
+    ],
+
 ];
