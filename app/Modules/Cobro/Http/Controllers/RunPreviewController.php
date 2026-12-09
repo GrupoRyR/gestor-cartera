@@ -102,7 +102,8 @@ final class RunPreviewController
                 : null,
             'runs' => Run::query()->where('company', $company->code)->where('kind', $definition->kind())->orderByDesc('scheduled_for')->limit(5)->get(),
             'sendNow' => $definition->kind() === RunKind::Circularization && $request->user()?->can('cobro.manage') === true
-                ? $this->manual->check($company->code)
+                // Reuses this preview's plan when it reads the same close (one planning pass per request).
+                ? $this->manual->check($company->code, $planned, $cutoff)
                 : null,
         ]);
     }
