@@ -79,6 +79,22 @@ it('lets a route through in the group view when one of the companies has the fea
         ->assertOk();
 });
 
+it('tells whether the companies in view all lack a feature', function () {
+    $catalog = app(CompanyCatalog::class);
+
+    expect(CompanyFeature::Soportes->isOffIn([$catalog->get(CompanyCode::SDC)]))->toBeTrue()
+        ->and(CompanyFeature::Soportes->isOffIn($catalog->all()))->toBeFalse()
+        ->and(CompanyFeature::Soportes->isOffIn([]))->toBeFalse();
+});
+
+it('lets through a user who works in no company, such as a module-only role', function () {
+    // Comisiones gives its approver and read-only roles from the console,
+    // without companies: their scope is empty and stays as it was.
+    $this->actingAs(CoreUsers::create(Role::PortfolioAnalyst))
+        ->get('/_pruebas/funcion-soportes')
+        ->assertOk();
+});
+
 it('answers 404 to a user of Derivados only', function () {
     $this->actingAs(CoreUsers::create(Role::PortfolioAnalyst, CompanyCode::SDC))
         ->get('/_pruebas/funcion-soportes')

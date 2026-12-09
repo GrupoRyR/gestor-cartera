@@ -40,4 +40,18 @@ enum CompanyFeature: string
 
         return false;
     }
+
+    /**
+     * Whether $companies, e.g. the companies in view, all lack this feature:
+     * true for SDC alone, false when one of them has it. A user who works in
+     * no company (a module-only role, such as Comisiones' approver, given
+     * from the console without companies) has an empty list, and the feature
+     * is not off for them: they keep what they had.
+     *
+     * @param  list<Company>  $companies
+     */
+    public function isOffIn(array $companies): bool
+    {
+        return $companies !== [] && ! $this->inAny($companies);
+    }
 }

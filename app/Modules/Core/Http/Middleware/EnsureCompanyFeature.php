@@ -10,9 +10,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Route middleware company.feature:<name> (a CompanyFeature value): answers
- * 404, as if the page did not exist, when no company in view
- * (CurrentCompany::scope(), so it follows the company switcher) has the
- * feature. Put it after auth: a guest has no company in view.
+ * 404, as if the page did not exist, when the companies in view
+ * (CurrentCompany::scope(), so it follows the company switcher) all lack the
+ * feature (CompanyFeature::isOffIn()). A user who works in no company, such
+ * as a module-only role, passes: the route's own checks decide. Put it after
+ * auth.
  */
 final class EnsureCompanyFeature
 {
@@ -25,7 +27,7 @@ final class EnsureCompanyFeature
      */
     public function handle(Request $request, Closure $next, string $feature): Response
     {
-        abort_unless(CompanyFeature::from($feature)->inAny($this->current->scope()), Response::HTTP_NOT_FOUND);
+        abort_if(CompanyFeature::from($feature)->isOffIn($this->current->scope()), Response::HTTP_NOT_FOUND);
 
         return $next($request);
     }
