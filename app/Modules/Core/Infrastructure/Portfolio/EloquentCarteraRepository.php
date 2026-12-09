@@ -279,11 +279,14 @@ final class EloquentCarteraRepository implements CarteraRepository
     }
 
     /**
-     * The client, when it exists, is not deleted and is in scope.
+     * The client, when it exists, is not deleted and is in scope. Pinned to a
+     * snapshot, it reads only that client's figures (SnapshotClients).
      */
     private function visibleClient(int $clientId): ?ClientRecord
     {
-        return $this->scope()->clients($this->clients())->whereKey($clientId)->first();
+        $clients = $this->snapshot === null ? ClientRecord::query() : SnapshotClients::of($this->snapshot, $clientId);
+
+        return $this->scope()->clients($clients)->whereKey($clientId)->first();
     }
 
     /**
