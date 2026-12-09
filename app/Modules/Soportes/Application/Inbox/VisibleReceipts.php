@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientQuery;
 use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -21,6 +22,9 @@ use Illuminate\Database\Eloquent\Builder;
  * from CarteraRepository, which applies the advisor scope, without one
  * client() call per row: allClients() is walked once and only the clients
  * that have receipts are kept, so the IN list stays as short as the inbox.
+ *
+ * Companies without payment supports (core.companies.<CODE>.features, SDC)
+ * never show: not in the group view, not in the advisor's list.
  */
 final readonly class VisibleReceipts
 {
@@ -40,7 +44,7 @@ final readonly class VisibleReceipts
 
         $clients = $this->ownClientsWithReceipts();
 
-        return Receipt::query()->where(function (Builder $query) use ($user, $clients): void {
+        return Receipt::query()->forCompanies($this->companiesWithSupports())->where(function (Builder $query) use ($user, $clients): void {
             $query->where('uploaded_by', $user->getKey());
 
             if ($clients !== []) {
@@ -63,11 +67,30 @@ final readonly class VisibleReceipts
     }
 
     /**
+     * The companies in view that use payment supports
+     * (core.companies.<CODE>.features): SDC never does.
+     *
      * @return list<CompanyCode>
      */
     private function companiesInView(): array
     {
-        return array_map(fn (Company $company): CompanyCode => $company->code, $this->current->scope());
+        return array_values(array_map(
+            fn (Company $company): CompanyCode => $company->code,
+            array_filter($this->current->scope(), fn (Company $company): bool => $company->has(CompanyFeature::Soportes)),
+        ));
+    }
+
+    /**
+     * Every company that uses payment supports, in view or not.
+     *
+     * @return list<CompanyCode>
+     */
+    private function companiesWithSupports(): array
+    {
+        return array_values(array_filter(
+            CompanyCode::cases(),
+            fn (CompanyCode $code): bool => $this->current->of($code)->has(CompanyFeature::Soportes),
+        ));
     }
 
     /**

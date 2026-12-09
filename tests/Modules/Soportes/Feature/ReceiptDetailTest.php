@@ -162,9 +162,10 @@ describe('the detail', function () {
         $this->actingAs(SoportesUsers::advisor('Asesor B'))->get('/soportes/'.$receipt->id)->assertForbidden();
         $this->actingAs(SoportesUsers::create(Role::Treasury))->get('/soportes/'.$receipt->id)->assertForbidden();
 
+        // A reviewer of SDC alone: SDC has no payment supports, so the page is gone.
         app()->instance(CurrentCompany::class, new FakeCurrentCompany(CompanyCode::SDC, [CompanyCode::SDC]));
 
-        $this->actingAs(SoportesUsers::analyst())->get('/soportes/'.$receipt->id)->assertForbidden();
+        $this->actingAs(SoportesUsers::analyst())->get('/soportes/'.$receipt->id)->assertNotFound();
     });
 
     it('answers 404 for a receipt that does not exist', function () {
@@ -208,9 +209,10 @@ describe('downloading a file', function () {
 
         $this->actingAs(SoportesUsers::advisor('Asesor B'))->get($url)->assertForbidden();
 
+        // A reviewer of SDC alone: SDC has no payment supports, so the file is gone.
         app()->instance(CurrentCompany::class, new FakeCurrentCompany(CompanyCode::SDC, [CompanyCode::SDC]));
 
-        $this->actingAs(SoportesUsers::analyst())->get($url)->assertForbidden();
+        $this->actingAs(SoportesUsers::analyst())->get($url)->assertNotFound();
     });
 
     it('answers 404, and logs it, when the file is missing on the disk', function () {
@@ -281,9 +283,10 @@ describe('viewing a file in the browser', function () {
 
         $this->actingAs(SoportesUsers::advisor('Asesor B'))->get($url)->assertForbidden();
 
+        // A reviewer of SDC alone: SDC has no payment supports, so the file is gone.
         app()->instance(CurrentCompany::class, new FakeCurrentCompany(CompanyCode::SDC, [CompanyCode::SDC]));
 
-        $this->actingAs(SoportesUsers::analyst())->get($url)->assertForbidden();
+        $this->actingAs(SoportesUsers::analyst())->get($url)->assertNotFound();
     });
 
     it('answers 404, and logs it, when the file is missing on the disk', function () {

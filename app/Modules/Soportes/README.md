@@ -6,6 +6,16 @@ The app never marks an invoice as paid and does not change the weekly collection
 
 The module ships the data, the rules, the permissions, the upload, the inbox with its menu entry ("Soportes de pago"), the detail with its file downloads and in-browser view, and the review (apply or reject).
 
+## Companies without payment supports
+
+Only companies with the `soportes` feature (`core.companies.<CODE>.features`, `CompanyFeature::Soportes`) use the module: SGX does, SDC does not.
+
+- Every route has `company.feature:soportes`: with SDC selected they answer 404, for every role, the superadmin included.
+- The menu entry checks the ability `menu:soportes.view` (`SoportesServiceProvider::MENU`): `soportes.view` while a company in view has the feature.
+- In the group view, the inbox, its tab counts, the menu badge and the client picker of the upload leave SDC out. The advisor's inbox never lists SDC receipts.
+- The upload form of an SDC client answers 404, and `UploadReceipt` refuses its upload as `cliente_no_encontrado`.
+- `ReceiptPolicy::view` and `::review` refuse any receipt of a company without the feature, even to whoever uploaded it, so an SDC receipt opened by URL from the group view answers 403.
+
 ## States
 
 | Status | Value | Chip | Meaning |

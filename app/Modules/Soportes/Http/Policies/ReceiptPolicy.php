@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 
 /**
@@ -46,7 +47,7 @@ final readonly class ReceiptPolicy
      */
     public function view(User $user, Receipt $receipt): bool
     {
-        if (! $user->can('soportes.view')) {
+        if (! $user->can('soportes.view') || ! $this->usesSupports($receipt->company)) {
             return false;
         }
 
@@ -65,8 +66,18 @@ final readonly class ReceiptPolicy
     public function review(User $user, Receipt $receipt): bool
     {
         return $user->can('soportes.review')
+            && $this->usesSupports($receipt->company)
             && $this->worksIn($receipt->company)
             && ! $receipt->status->isFinal();
+    }
+
+    /**
+     * Whether $company uses payment supports (core.companies.<CODE>.features):
+     * a receipt of SDC stays closed to everyone.
+     */
+    private function usesSupports(CompanyCode $company): bool
+    {
+        return $this->current->of($company)->has(CompanyFeature::Soportes);
     }
 
     private function worksIn(CompanyCode $company): bool
