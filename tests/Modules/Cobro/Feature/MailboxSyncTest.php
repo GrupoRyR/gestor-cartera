@@ -397,24 +397,6 @@ it('still links another server\'s report when its headers cannot be read', funct
     Event::assertDispatchedTimes(BounceLinked::class, 1);
 });
 
-it('keeps a message without a message class a reply and warns once', function () {
-    Event::fake([BounceLinked::class]);
-    Log::spy();
-    $report = cobroReport(['conversationId' => 'AAQkAGconversacion-original-andinas=']);
-    unset($report['singleValueExtendedProperties']);
-    $graph = cobroOneMessageGraph($report);
-
-    $this->artisan('cobro:sincronizar-buzones')->assertSuccessful();
-    $this->artisan('cobro:sincronizar-buzones')->assertSuccessful();
-
-    expect(InboundMessage::query()->sole()->is_bounce)->toBeFalse()
-        ->and($graph->requestsTo('GET', COBRO_MESSAGES))->toBe([]);
-
-    Event::assertNotDispatched(BounceLinked::class);
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'message class')
-        && $context === ['mailbox' => 'segurex.info@segurex.com', 'graph_id' => $report['id']])->once();
-});
-
 it('restarts every inbox round once, so the message class is read from then on', function () {
     MailboxCursor::query()->create([
         'mailbox' => 'segurex.info@segurex.com',
@@ -443,11 +425,11 @@ it('reads the first page once more without the message class when Graph refuses 
         COBRO_DELTA,
         [['error' => ['code' => 'BadRequest', 'message' => 'Parsing OData Select and Expand failed.']], $status],
         [cobroPageWithoutClass(), 200],
-    );
+    )->on('GET', COBRO_MESSAGES, GraphFake::fixture('message-class-headers-ndr.json'));
     config(['cobro.mailboxes.SDC' => '']);
 
     $this->artisan('cobro:sincronizar-buzones')
-        ->expectsOutputToContain('Segurex Latam: 2 mensajes nuevos.')
+        ->expectsOutputToContain('Segurex Latam: 3 mensajes nuevos.')
         ->assertSuccessful();
 
     [$first, $second] = $graph->requestsTo('GET', COBRO_DELTA);
@@ -455,19 +437,19 @@ it('reads the first page once more without the message class when Graph refuses 
     unset($query['$expand']);
     $cursor = MailboxCursor::query()->sole();
 
-    // Without the class the Exchange report is a reply linked to no send,
-    // so only the two replies in the conversation of the send are stored.
+    // Without the class on the page, the Exchange report is asked for its
+    // class and headers, and is stored as the bounce it is.
     expect($graph->requestsTo('GET', COBRO_DELTA))->toHaveCount(2)
         ->and(cobroQuery($first))->toHaveKey('$expand', "singleValueExtendedProperties(\$filter=id eq 'String 0x001A')")
         ->and(cobroQuery($second))->toBe($query)
-        ->and(InboundMessage::query()->count())->toBe(2)
-        ->and(InboundMessage::query()->where('is_bounce', true)->count())->toBe(0)
-        ->and($graph->requestsTo('GET', COBRO_MESSAGES))->toBe([])
+        ->and(InboundMessage::query()->count())->toBe(3)
+        ->and(InboundMessage::query()->where('is_bounce', true)->count())->toBe(1)
+        ->and($graph->requestsTo('GET', COBRO_MESSAGES))->toHaveCount(1)
         ->and($cursor->delta_link)->toBe(cobroPageWithoutClass()['@odata.deltaLink'])
         ->and($cursor->next_link)->toBeNull()
         ->and($cursor->last_error)->toBeNull();
 
-    Event::assertNotDispatched(BounceLinked::class);
+    Event::assertDispatchedTimes(BounceLinked::class, 1);
     Log::shouldHaveReceived('warning')->once();
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'message class')
         && $context === ['mailbox' => 'segurex.info@segurex.com', 'status' => $status])->once();

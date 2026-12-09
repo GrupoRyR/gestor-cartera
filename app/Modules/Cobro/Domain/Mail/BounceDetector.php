@@ -87,6 +87,17 @@ final class BounceDetector
     }
 
     /**
+     * Whether $address has the shape of a delivery system sender
+     * (postmaster, mailer-daemon, MicrosoftExchange…, mail delivery
+     * subsystem). Only such a message can be a report; it proves nothing
+     * by itself (classify() decides).
+     */
+    public static function fromSystemSender(string $address): bool
+    {
+        return preg_match(self::SYSTEM_SENDER, trim($address)) === 1;
+    }
+
+    /**
      * Whether a message class is a non-delivery report's.
      */
     public static function isFailureClass(?string $class): bool
