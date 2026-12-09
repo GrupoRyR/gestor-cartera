@@ -1,7 +1,10 @@
 <?php
 
+use App\Modules\Cobro\Circularizacion\CircularizationRun;
 use App\Modules\Cobro\Database\Seeders\CobroPermissionSeeder;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
+use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -15,7 +18,8 @@ use Tests\Modules\Cobro\Support\CobroUsers;
  * (RunPlanner::plan), also when «Enviar circularización ahora» can send:
  * ManualCircularization::check() reuses the preview's plan. The POST plans
  * once too, when the run starts. Each planning pass reads the active
- * exclusions once, so counting those queries counts the passes.
+ * exclusions once, so counting those queries counts the passes; the
+ * first test checks that premise.
  */
 
 beforeEach(function () {
@@ -46,12 +50,35 @@ function cobroPlanningPasses(Closure $request): int
     return $passes;
 }
 
+it('reads the exclusions once per planning pass', function () {
+    $passes = cobroPlanningPasses(fn () => app(RunPlanner::class)->plan(
+        app(CircularizationRun::class),
+        CompanyCode::SGX,
+        cutoff: CarbonImmutable::parse('2026-10-31', 'America/Bogota'),
+    ));
+
+    expect($passes)->toBe(1);
+});
+
 it('plans once to show the preview with the send button enabled', function () {
     $passes = cobroPlanningPasses(fn () => $this->actingAs($this->analyst)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
         ->assertSee('data-modal-open="circularizacion-enviar-ahora"', false)
         ->assertSeeText('Se envía ya a 2 clientes de Segurex Latam, con la cartera al cierre del 31/10/2026.'));
 
     expect($passes)->toBe(1);
+});
+
+// Once the month's send day has passed, the preview shows the next
+// month's run (without its close yet) while the card can still send this
+// month's: two cutoffs, so two passes.
+it('plans twice once the send day of the month has passed', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-12 10:00:00', 'America/Bogota'));
+
+    $passes = cobroPlanningPasses(fn () => $this->actingAs($this->analyst)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
+        ->assertSee('data-modal-open="circularizacion-enviar-ahora"', false)
+        ->assertSeeText('con la cartera al cierre del 31/10/2026.'));
+
+    expect($passes)->toBe(2);
 });
 
 it('plans once to send now', function () {
