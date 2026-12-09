@@ -85,6 +85,36 @@
                 </x-ui.stat>
             </div>
 
+            {{-- Above the client table, so the button shows without scrolling. --}}
+            @can('cobro.manage')
+                @if ($sendNow !== null)
+                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion', ['fecha' => DateFormat::date($sendNow->slot)])">
+                        @if ($sendNow->canSend())
+                            <x-ui.button icon="send" data-modal-open="circularizacion-enviar-ahora">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
+                        @else
+                            <div class="flex flex-wrap items-center gap-3">
+                                <x-ui.button icon="send" disabled aria-describedby="circularizacion-enviar-ahora-motivo">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
+                                <p id="circularizacion-enviar-ahora-motivo" class="text-sm">{{ $sendNow->reason() }}</p>
+                            </div>
+                        @endif
+                    </x-ui.card>
+
+                    @if ($sendNow->canSend())
+                        <x-ui.modal id="circularizacion-enviar-ahora" :title="__('cobro::envios.ahora.confirmar.titulo')">
+                            <form id="circularizacion-enviar-ahora-form" method="POST" action="{{ route($kind->route('enviar-ahora'), ['empresa' => $company->code->value]) }}" class="flex flex-col gap-2">
+                                @csrf
+                                <p>{{ trans_choice('cobro::envios.ahora.confirmar.clientes', $sendNow->pending, ['total' => number_format($sendNow->pending, 0, ',', '.'), 'empresa' => $company->code->label(), 'corte' => DateFormat::date($sendNow->close)]) }}</p>
+                                <p>{{ __('cobro::envios.ahora.confirmar.programado', ['fecha' => DateFormat::date($sendNow->slot)]) }}</p>
+                            </form>
+                            <x-slot:footer>
+                                <x-ui.button variant="secondary" data-modal-close>{{ __('cobro::envios.ahora.confirmar.cancelar') }}</x-ui.button>
+                                <x-ui.button type="submit" form="circularizacion-enviar-ahora-form" icon="send">{{ __('cobro::envios.ahora.confirmar.enviar') }}</x-ui.button>
+                            </x-slot:footer>
+                        </x-ui.modal>
+                    @endif
+                @endif
+            @endcan
+
             <x-ui.tabs :label="__('cobro::envios.vista.filtros')" :items="$statusTabs" :current="$filter?->value ?? 'todos'" />
 
             @if ($items->isEmpty())
@@ -130,33 +160,6 @@
             @endif
 
             @can('cobro.manage')
-                @if ($sendNow !== null)
-                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion', ['fecha' => DateFormat::date($sendNow->slot)])">
-                        @if ($sendNow->canSend())
-                            <x-ui.button icon="send" data-modal-open="circularizacion-enviar-ahora">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
-                        @else
-                            <div class="flex flex-wrap items-center gap-3">
-                                <x-ui.button icon="send" disabled aria-describedby="circularizacion-enviar-ahora-motivo">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
-                                <p id="circularizacion-enviar-ahora-motivo" class="text-sm">{{ $sendNow->reason() }}</p>
-                            </div>
-                        @endif
-                    </x-ui.card>
-
-                    @if ($sendNow->canSend())
-                        <x-ui.modal id="circularizacion-enviar-ahora" :title="__('cobro::envios.ahora.confirmar.titulo')">
-                            <form id="circularizacion-enviar-ahora-form" method="POST" action="{{ route($kind->route('enviar-ahora'), ['empresa' => $company->code->value]) }}" class="flex flex-col gap-2">
-                                @csrf
-                                <p>{{ trans_choice('cobro::envios.ahora.confirmar.clientes', $sendNow->pending, ['total' => number_format($sendNow->pending, 0, ',', '.'), 'empresa' => $company->code->label(), 'corte' => DateFormat::date($sendNow->close)]) }}</p>
-                                <p>{{ __('cobro::envios.ahora.confirmar.programado', ['fecha' => DateFormat::date($sendNow->slot)]) }}</p>
-                            </form>
-                            <x-slot:footer>
-                                <x-ui.button variant="secondary" data-modal-close>{{ __('cobro::envios.ahora.confirmar.cancelar') }}</x-ui.button>
-                                <x-ui.button type="submit" form="circularizacion-enviar-ahora-form" icon="send">{{ __('cobro::envios.ahora.confirmar.enviar') }}</x-ui.button>
-                            </x-slot:footer>
-                        </x-ui.modal>
-                    @endif
-                @endif
-
                 @if ($testable !== [])
                     <x-ui.card :title="__('cobro::envios.prueba.titulo')" :description="__('cobro::envios.prueba.descripcion')">
                         <form method="POST" action="{{ route($kind->route('prueba'), ['empresa' => $company->code->value]) }}" class="flex flex-wrap items-end gap-3">

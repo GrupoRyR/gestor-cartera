@@ -27,7 +27,8 @@ final class CircularizationSendNowController
     public function __invoke(Request $request, string $empresa, ManualCircularization $manual, RunDefinitions $definitions, CurrentCompany $currentCompany): RedirectResponse
     {
         $company = $this->company($empresa, $definitions, $currentCompany) ?? abort(404);
-        $check = $manual->check($company->code);
+        // Only the blockers: start() plans the run, once.
+        $check = $manual->check($company->code, countPending: false);
         $preview = redirect()->route(RunKind::Circularization->route('show'), ['empresa' => $company->code->value]);
 
         try {
@@ -38,7 +39,7 @@ final class CircularizationSendNowController
             // A failure in the run's transaction (the audit included) saves
             // nothing; one after the commit leaves the run saved, maybe with
             // part of its mails queued.
-            $saved = $manual->check($company->code)->blocker === ManualBlocker::Started;
+            $saved = $manual->check($company->code, countPending: false)->blocker === ManualBlocker::Started;
 
             return $preview->with('error', $saved
                 ? __('cobro::envios.ahora.fallo_en_cola', ['empresa' => $company->code->label()])
