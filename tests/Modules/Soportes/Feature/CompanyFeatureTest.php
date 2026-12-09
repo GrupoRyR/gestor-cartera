@@ -59,7 +59,10 @@ describe('with SDC selected', function () {
         'upload form' => ['GET', '/soportes/nuevo'],
         'upload' => ['POST', '/soportes'],
         'detail' => ['GET', '/soportes/{id}'],
+        'file download' => ['GET', '/soportes/{id}/archivos/1'],
+        'file view' => ['GET', '/soportes/{id}/archivos/1/ver'],
         'apply' => ['PATCH', '/soportes/{id}/aplicar'],
+        'reject' => ['PATCH', '/soportes/{id}/rechazar'],
     ]);
 });
 
@@ -104,6 +107,17 @@ describe('in the group view', function () {
         $client = OverdueClient::add($this->fakes->cartera, company: CompanyCode::SDC, name: 'Cliente Derivados SAS');
 
         $this->actingAs($this->analyst)->get('/soportes/nuevo?cliente='.$client->id)->assertNotFound();
+    });
+
+    it('keeps a receipt of Derivados closed, even to whoever uploaded it', function () {
+        $receipt = soportesReceiptOf(CompanyCode::SDC, 'Cliente Derivados SAS');
+        $uploader = $receipt->uploader;
+
+        expect($this->analyst->can('view', $receipt))->toBeFalse()
+            ->and($this->analyst->can('review', $receipt))->toBeFalse()
+            ->and($uploader?->can('view', $receipt))->toBeFalse();
+
+        $this->actingAs($this->analyst)->get('/soportes/'.$receipt->id)->assertForbidden();
     });
 
     it('refuses an upload for a client of Derivados', function () {
