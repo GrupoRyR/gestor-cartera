@@ -1,0 +1,45 @@
+{
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('segurex.info%40segurex.com')/messages(internetMessageHeaders,singleValueExtendedProperties())/$entity",
+    "@odata.etag": "W/\"CQAAABYAAADEqK7a2wb0TL7aFRAAAAAD\"",
+    "id": "AAMkAGVmMDEzMTM4LTZmYWUtNDdkNC1hMDZiLTU1OGY5OTZhYmY4OABGAAAAAAAiQ8W967B7TKBjgx9rVEURBwAiIsqMbYjsT5e-T7KzowPTAAAAAAEMAAAiIsqMbYjsT5e-T7KzowPTAAAa_OUTLK=",
+    "internetMessageHeaders": [
+        {
+            "name": "Received",
+            "value": "from DM6PR02MB4455.namprd02.prod.outlook.com (2603:10b6:5:1b4::21) by SA1PR11MB8471.namprd11.prod.outlook.com with HTTPS; Tue, 21 Oct 2026 22:00:11 +0000"
+        },
+        {
+            "name": "Content-Type",
+            "value": "multipart/report; report-type=delivery-status; boundary=\"5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f\""
+        },
+        {
+            "name": "From",
+            "value": "postmaster@outlook.com"
+        },
+        {
+            "name": "To",
+            "value": "<segurex.info@segurex.com>"
+        },
+        {
+            "name": "Subject",
+            "value": "Undeliverable: Facturas vencidas de Distribuciones Andinas SAS"
+        },
+        {
+            "name": "Auto-Submitted",
+            "value": "auto-replied"
+        },
+        {
+            "name": "X-MS-Exchange-Organization-AuthAs",
+            "value": "Anonymous"
+        },
+        {
+            "name": "X-MS-Exchange-Organization-SCL",
+            "value": "1"
+        }
+    ],
+    "singleValueExtendedProperties": [
+        {
+            "id": "String 0x1a",
+            "value": "REPORT.IPM.Note.NDR"
+        }
+    ]
+}

@@ -29,13 +29,15 @@ use Illuminate\Support\Facades\Log;
  *   cobro.sync.initial_days; later rounds start from the saved deltaLink.
  * - A run reads at most cobro.sync.max_pages pages and saves the nextLink,
  *   so a long round continues in the next run.
- * - Each message comes with its message class (PidTagMessageClass, through
- *   $expand); only for a non-delivery report class one more GET reads its
- *   headers, for X-MS-Exchange-Organization-AuthAs. BounceDetector decides
+ * - Each message may come with its message class (PidTagMessageClass,
+ *   through $expand); only for a non-delivery report class one more GET
+ *   reads its headers, for X-MS-Exchange-Organization-AuthAs. In production
+ *   the delta returns no class: a message from a delivery system sender is
+ *   then asked for its class and headers in one GET. BounceDetector decides
  *   with both whether it is a bounce (audit S-24).
  * - When Graph refuses the first page of a round (HTTP 400 or 501), most
  *   likely for that $expand, it is asked once more without it: the round
- *   goes on without message classes, so every message is read as a reply.
+ *   goes on without message classes (see above).
  * - A message linked to a client is logged in the client's activity as
  *   EmailReceived; a linked bounce also raises BounceLinked.
  * - Graph answering 410 (the sync state expired), or a saved link that
@@ -89,7 +91,6 @@ final class MailboxSync
         $graph = $this->graph->for($company);
         $cursor = MailboxCursor::query()->firstOrCreate(['mailbox' => $mailbox]);
         $stored = 0;
-        $withoutClass = false;
 
         try {
             $url = $cursor->next_link ?? $cursor->delta_link;
@@ -100,12 +101,12 @@ final class MailboxSync
                 if ($query === []) {
                     $json = $graph->get($url, [], self::preferHeader(50));
                 } else {
-                    [$json, $withoutClass] = $this->firstPage($graph, $mailbox, $url, $query);
+                    $json = $this->firstPage($graph, $mailbox, $url, $query);
                     $query = [];
                 }
 
                 foreach ((array) ($json['value'] ?? []) as $message) {
-                    if (is_array($message) && ! array_key_exists('@removed', $message) && $this->store($graph, $company, $mailbox, $message, $withoutClass)) {
+                    if (is_array($message) && ! array_key_exists('@removed', $message) && $this->store($graph, $company, $mailbox, $message)) {
                         $stored++;
                     }
                 }
@@ -156,14 +157,14 @@ final class MailboxSync
      * any other error, or a second refusal, is thrown as usual.
      *
      * @param  array<string, string>  $query
-     * @return array{0: array<string, mixed>, 1: bool} The page, and whether it came without the message class.
+     * @return array<string, mixed>
      *
      * @throws GraphRequestFailed
      */
     private function firstPage(GraphClient $graph, string $mailbox, string $url, array $query): array
     {
         try {
-            return [$graph->get($url, $query, self::preferHeader(50)), false];
+            return $graph->get($url, $query, self::preferHeader(50));
         } catch (GraphRequestFailed $e) {
             if (! in_array($e->status, self::REFUSED_QUERY, true)) {
                 throw $e;
@@ -172,12 +173,12 @@ final class MailboxSync
             unset($query['$expand']);
             $json = $graph->get($url, $query, self::preferHeader(50));
 
-            Log::warning('Cobro: Graph refused the message class in the inbox delta query; until it accepts it, bounces are kept as replies.', [
+            Log::warning('Cobro: Graph refused the message class in the inbox delta query; each possible delivery report is asked for it.', [
                 'mailbox' => $mailbox,
                 'status' => $e->status,
             ]);
 
-            return [$json, true];
+            return $json;
         }
     }
 
@@ -293,9 +294,8 @@ final class MailboxSync
      * activity and no BounceLinked.
      *
      * @param  array<array-key, mixed>  $message
-     * @param  bool  $withoutClass  Whether the page was read without CLASS_EXPAND.
      */
-    private function store(GraphClient $graph, CompanyCode $company, string $mailbox, array $message, bool $withoutClass): bool
+    private function store(GraphClient $graph, CompanyCode $company, string $mailbox, array $message): bool
     {
         $graphId = self::text($message, 'id');
 
@@ -313,7 +313,7 @@ final class MailboxSync
         $preview = self::text($message, 'bodyPreview') ?? '';
         $body = mb_substr((string) data_get($message, 'body.content', ''), 0, self::BODY_LIMIT);
         $conversationId = self::text($message, 'conversationId');
-        $kind = $this->classify($graph, $company, $mailbox, $graphId, $from, $message, $withoutClass);
+        $kind = $this->classify($graph, $company, $mailbox, $graphId, $from, $message);
 
         // Another server's report counts only when it quotes the Message-ID
         // of a send: without a conversation the linker runs that step alone.
@@ -367,28 +367,58 @@ final class MailboxSync
     }
 
     /**
-     * BounceDetector's kind of a message. Without a message class it is a
-     * reply; the warning names only the mailbox and the Graph id, and is
-     * left out when the page was read without the class (firstPage()
-     * already warned for the whole run).
+     * BounceDetector's kind of a message. The delta page usually comes
+     * without the message class (Graph refuses CLASS_EXPAND there): a
+     * message from a delivery system sender is then asked for its class
+     * and headers in one GET (classAndAuthAs()); any other sender is a
+     * person, so a reply, with no extra request.
      *
      * @param  array<array-key, mixed>  $message
      */
-    private function classify(GraphClient $graph, CompanyCode $company, string $mailbox, string $graphId, string $from, array $message, bool $withoutClass): string
+    private function classify(GraphClient $graph, CompanyCode $company, string $mailbox, string $graphId, string $from, array $message): string
     {
         $class = self::messageClass($message);
 
         if ($class === null) {
-            if (! $withoutClass) {
-                Log::warning('Cobro: an inbound message came without its message class; it is kept as a reply.', ['mailbox' => $mailbox, 'graph_id' => $graphId]);
+            if (! BounceDetector::fromSystemSender($from)) {
+                return BounceDetector::REPLY;
             }
 
-            return BounceDetector::REPLY;
+            [$class, $authAs] = $this->classAndAuthAs($graph, $mailbox, $graphId);
+        } else {
+            $authAs = BounceDetector::isFailureClass($class) ? $this->authAs($graph, $mailbox, $graphId) : null;
         }
 
-        $authAs = BounceDetector::isFailureClass($class) ? $this->authAs($graph, $mailbox, $graphId) : null;
+        return $class === null ? BounceDetector::REPLY : $this->bounces->classify($this->envelope($from, $class, $authAs, $company));
+    }
 
-        return $this->bounces->classify($this->envelope($from, $class, $authAs, $company));
+    /**
+     * The message class and X-MS-Exchange-Organization-AuthAs of a message,
+     * read with one GET of the message itself, where Graph accepts
+     * CLASS_EXPAND. When Graph fails both are unknown, so the message stays
+     * a reply; the warning names only the mailbox, the Graph id and the
+     * status.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function classAndAuthAs(GraphClient $graph, string $mailbox, string $graphId): array
+    {
+        try {
+            $details = $graph->get(GraphClient::mailbox($mailbox).'/messages/'.rawurlencode($graphId), [
+                '$select' => 'internetMessageHeaders',
+                '$expand' => self::CLASS_EXPAND,
+            ]);
+        } catch (GraphRequestFailed $e) {
+            Log::warning('Cobro: the message class and headers of a possible delivery report could not be read; it is kept as a reply.', [
+                'mailbox' => $mailbox,
+                'graph_id' => $graphId,
+                'status' => $e->status,
+            ]);
+
+            return [null, null];
+        }
+
+        return [self::messageClass($details), self::header($details, self::AUTH_AS_HEADER)];
     }
 
     /**

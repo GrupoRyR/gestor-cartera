@@ -60,6 +60,17 @@ final class BounceDetector
     private const string STATUS_CODE = '/\b[45]\.\d{1,3}\.\d{1,3}\b/';
 
     /**
+     * A permanent failure code (RFC 3463 class 5), for stored reports.
+     */
+    private const string PERMANENT_CODE = '/\b5\.\d{1,3}\.\d{1,3}\b/';
+
+    /**
+     * Subjects of non-delivery reports (Exchange in English and Spanish,
+     * Postfix, Gmail); a reply ("RE: …") never matches.
+     */
+    private const string FAILURE_SUBJECT = '/^(undeliverable:|no se puede entregar:|delivery status notification \(failure\)|undelivered mail returned to sender|mail delivery failed|returned mail:|failure notice)/iu';
+
+    /**
      * Sentences that explain the failure when there is no status code.
      */
     private const string REASON_SENTENCE = '/^.*(couldn\'t be delivered|could not be delivered|wasn\'t found|was not found|does not exist|doesn\'t exist|mailbox (is )?(full|unavailable)|quota|rejected|no se pudo entregar|no existe|no se encontr[oó]|buz[oó]n lleno|rechaz).*$/imu';
@@ -84,6 +95,50 @@ final class BounceDetector
         return $envelope->domain() !== '' && preg_match(self::EXTERNAL_REPORT_SENDER, $local) === 1
             ? self::EXTERNAL_REPORT
             : self::REPLY;
+    }
+
+    /**
+     * Whether a message stored as a reply before its message class was
+     * read is a delivery report (cobro:reclasificar-rebotes). Graph can no
+     * longer give its class or headers, so the stored data must prove it,
+     * all at once: a report sender (ours at one of our domains, or another
+     * server's), a non-delivery subject, a permanent failure code (5.x.x)
+     * and one of the linked send's recipients named in the text.
+     *
+     * @param  list<string>  $recipients  Recipients of the send the message is linked to.
+     */
+    public function storedReport(InboundEnvelope $envelope, string $subject, string $text, array $recipients): bool
+    {
+        $local = $envelope->localPart();
+        $sender = ($envelope->fromOwnDomain() && preg_match(self::OWN_REPORT_SENDER, $local) === 1)
+            || ($envelope->domain() !== '' && preg_match(self::EXTERNAL_REPORT_SENDER, $local) === 1);
+
+        if (! $sender || preg_match(self::FAILURE_SUBJECT, trim($subject)) !== 1 || preg_match(self::PERMANENT_CODE, $text) !== 1) {
+            return false;
+        }
+
+        $text = mb_strtolower($text);
+
+        foreach ($recipients as $recipient) {
+            $recipient = mb_strtolower(trim($recipient));
+
+            if ($recipient !== '' && str_contains($text, $recipient)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether $address has the shape of a delivery system sender
+     * (postmaster, mailer-daemon, MicrosoftExchange…, mail delivery
+     * subsystem). Only such a message can be a report; it proves nothing
+     * by itself (classify() decides).
+     */
+    public static function fromSystemSender(string $address): bool
+    {
+        return preg_match(self::SYSTEM_SENDER, trim($address)) === 1;
     }
 
     /**
