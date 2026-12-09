@@ -6,7 +6,8 @@
     GET /cobro/lotes (cobro.lotes.index): the runs of the user's companies,
     newest first. $runs: paginator of Run with "<status>_count" for each
     reported ItemStatus; $kind: the ?RunKind filter (?tipo=); $isGroup:
-    shows each run's company.
+    shows each run's company; $mailboxes: list of MailboxHealth, one per
+    company inbox, shown above the runs.
 --}}
 @php
     $tabs = [
@@ -36,6 +37,28 @@
     <x-ui.page-header :title="__('cobro::lotes.titulo')" :description="__('cobro::lotes.descripcion')" />
 
     <div class="flex flex-col gap-6">
+        @if ($mailboxes !== [])
+            <section data-mailbox-health aria-label="{{ __('cobro::lotes.buzones.etiqueta') }}" class="flex flex-col gap-2">
+                @foreach ($mailboxes as $health)
+                    @php
+                        $names = ['empresa' => $health->company->name, 'buzon' => $health->mailbox];
+                    @endphp
+                    @if ($health->error !== null)
+                        <x-ui.alert tone="warning" :title="__('cobro::lotes.buzones.fallo', $names)">
+                            <p>{{ $health->syncedAt === null ? __('cobro::lotes.buzones.sin_lectura_correcta') : __('cobro::lotes.buzones.ultima_correcta', ['fecha' => DateFormat::dateTime($health->syncedAt)]) }}</p>
+                            <p class="mt-1 break-words font-mono text-sm">{{ $health->error }}</p>
+                        </x-ui.alert>
+                    @elseif ($health->stale())
+                        <x-ui.alert tone="warning">{{ __('cobro::lotes.buzones.detenido', [...$names, 'fecha' => DateFormat::dateTime($health->syncedAt)]) }}</x-ui.alert>
+                    @elseif ($health->syncedAt === null)
+                        <p class="text-sm text-fg-muted">{{ __('cobro::lotes.buzones.nunca', $names) }}</p>
+                    @else
+                        <p class="text-sm text-fg-muted">{{ __('cobro::lotes.buzones.leido', [...$names, 'fecha' => DateFormat::dateTime($health->syncedAt)]) }}</p>
+                    @endif
+                @endforeach
+            </section>
+        @endif
+
         <x-ui.tabs :label="__('cobro::lotes.filtros.etiqueta')" :items="$tabs" :current="$kind?->value ?? 'todos'" />
 
         @if ($runs->isEmpty())

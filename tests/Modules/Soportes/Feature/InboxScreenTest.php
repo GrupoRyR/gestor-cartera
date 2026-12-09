@@ -126,7 +126,7 @@ describe('the advisor', function () {
 });
 
 describe('the portfolio team', function () {
-    it('sees the receipts of the companies of the switcher', function () {
+    it('sees the receipts of the companies of the switcher that use payment supports', function () {
         $advisor = SoportesUsers::advisor();
         soportesInboxReceipt(soportesInboxClient('Cliente Segurex SAS'), $advisor);
         soportesInboxReceipt(soportesInboxClient('Cliente Derivados SAS', company: CompanyCode::SDC), $advisor);
@@ -140,16 +140,16 @@ describe('the portfolio team', function () {
 
         $this->fakes->currentCompany->switchTo(null);
 
+        // SDC has no payment supports: the group view leaves its receipts out,
+        // and with SDC selected the inbox is gone.
         $this->actingAs($analyst)->get('/soportes')
             ->assertSee('Cliente Segurex SAS')
-            ->assertSee('Cliente Derivados SAS')
+            ->assertDontSee('Cliente Derivados SAS')
             ->assertViewHas('isGroup', true);
 
         $this->fakes->currentCompany->switchTo(CompanyCode::SDC);
 
-        $this->actingAs($analyst)->get('/soportes')
-            ->assertDontSee('Cliente Segurex SAS')
-            ->assertSee('Cliente Derivados SAS');
+        $this->actingAs($analyst)->get('/soportes')->assertNotFound();
     });
 
     it('splits the receipts in pending, applied and rejected tabs with their counts', function () {
@@ -233,9 +233,10 @@ describe('the menu', function () {
 
         expect($entry?->badgeCount())->toBe(2);
 
+        // The group view adds no SDC receipt: SDC has no payment supports.
         $this->fakes->currentCompany->switchTo(null);
 
-        expect($entry?->badgeCount())->toBe(3);
+        expect($entry?->badgeCount())->toBe(2);
     });
 
     it('has no badge for the advisor, nor when nothing is pending', function () {

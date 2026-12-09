@@ -2,6 +2,7 @@
 
 namespace App\Modules\Comisiones\Providers;
 
+use App\Models\User;
 use App\Modules\Comisiones\Application\Ports\CommissionParameters;
 use App\Modules\Comisiones\Application\Ports\SettlementInputs;
 use App\Modules\Comisiones\Application\Ports\Settlements;
@@ -10,6 +11,8 @@ use App\Modules\Comisiones\Infrastructure\Ingest\ImportCommissionBatch;
 use App\Modules\Comisiones\Infrastructure\Parameters\EloquentCommissionParameters;
 use App\Modules\Comisiones\Infrastructure\Settlement\EloquentSettlementInputs;
 use App\Modules\Comisiones\Infrastructure\Settlement\EloquentSettlements;
+use App\Modules\Core\Contracts\CurrentCompany;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Events\BatchAccepted;
 use App\Support\Modules\ModuleServiceProvider;
 use App\Support\Navigation\NavItem;
@@ -17,6 +20,7 @@ use App\Support\Navigation\NavRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -32,6 +36,19 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class ComisionesServiceProvider extends ModuleServiceProvider
 {
+    /**
+     * Prefix of the menu abilities: "menu:comisiones.view" is
+     * comisiones.view unless the companies in view all lack commissions
+     * (CompanyFeature::isOffIn()). The module's own roles, given from the
+     * console without companies, keep their entries.
+     */
+    private const string MENU = 'menu:';
+
+    /**
+     * The permissions the menu entries check.
+     */
+    private const array MENU_PERMISSIONS = ['comisiones.view', 'comisiones.parameters', 'comisiones.audit'];
+
     protected function registerModule(): void
     {
         $this->app->singleton(SettlementInputs::class, EloquentSettlementInputs::class);
@@ -45,6 +62,14 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
         Event::listen(BatchAccepted::class, ImportCommissionBatch::class);
 
         $this->commands([AssignModuleRoleCommand::class]);
+
+        // The menu entries need their permission, and are gone when the
+        // companies in view all lack commissions (core.companies.<CODE>.features):
+        // SDC alone. The routes answer 404 there (company.feature:comisiones).
+        foreach (self::MENU_PERMISSIONS as $permission) {
+            Gate::define(self::MENU.$permission, fn (User $user): bool => $user->can($permission)
+                && ! CompanyFeature::Comisiones->isOffIn($this->app->make(CurrentCompany::class)->scope()));
+        }
 
         // Every file the module hands out (audit S-10): 10 a minute per user,
         // counted together, so a script cannot pull every report in a loop and
@@ -71,7 +96,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Tablero de comisiones',
                 route: 'comisiones.tablero',
                 icon: 'dashboard',
-                permission: 'comisiones.view',
+                permission: self::MENU.'comisiones.view',
                 group: 'Comisiones',
                 order: 200,
             ),
@@ -80,7 +105,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Liquidación del mes',
                 route: 'comisiones.liquidacion',
                 icon: 'document',
-                permission: 'comisiones.view',
+                permission: self::MENU.'comisiones.view',
                 group: 'Comisiones',
                 order: 210,
                 activePattern: 'comisiones.periodos.*',
@@ -90,7 +115,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Presupuesto',
                 route: 'comisiones.presupuesto.index',
                 icon: 'wallet',
-                permission: 'comisiones.view',
+                permission: self::MENU.'comisiones.view',
                 group: 'Comisiones',
                 order: 220,
                 activePattern: 'comisiones.presupuesto.*',
@@ -100,7 +125,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Ajustes y cruces',
                 route: 'comisiones.ajustes.index',
                 icon: 'edit',
-                permission: 'comisiones.view',
+                permission: self::MENU.'comisiones.view',
                 group: 'Comisiones',
                 order: 230,
                 activePattern: 'comisiones.ajustes.*',
@@ -110,7 +135,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Parámetros de comisiones',
                 route: 'comisiones.parametros.index',
                 icon: 'sliders',
-                permission: 'comisiones.parameters',
+                permission: self::MENU.'comisiones.parameters',
                 group: 'Comisiones',
                 order: 240,
                 activePattern: 'comisiones.parametros.*',
@@ -120,7 +145,7 @@ final class ComisionesServiceProvider extends ModuleServiceProvider
                 label: 'Auditoría',
                 route: 'comisiones.auditoria.index',
                 icon: 'history',
-                permission: 'comisiones.audit',
+                permission: self::MENU.'comisiones.audit',
                 group: 'Comisiones',
                 order: 250,
                 activePattern: 'comisiones.auditoria.*',

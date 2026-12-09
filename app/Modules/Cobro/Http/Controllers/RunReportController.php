@@ -4,6 +4,8 @@ namespace App\Modules\Cobro\Http\Controllers;
 
 use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Domain\Runs\RunKind;
+use App\Modules\Cobro\Infrastructure\Mail\CompanyMailboxes;
+use App\Modules\Cobro\Infrastructure\Mail\MailboxHealth;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
 use App\Modules\Core\Contracts\CurrentCompany;
@@ -17,7 +19,8 @@ use Illuminate\Http\Request;
  *
  * - GET /cobro/lotes?tipo=cobro_semanal: the runs of the companies in
  *   CurrentCompany::scope(), newest sent first (started_at), with how many clients were
- *   sent, bounced, without e-mail, excluded and failed;
+ *   sent, bounced, without e-mail, excluded and failed, and above them
+ *   when each company inbox was last read (MailboxHealth);
  * - GET /cobro/lotes/{run}?estado=rebotado: one run, client by client,
  *   with the bounce reason read from the mailbox. A run of another company
  *   answers 404.
@@ -38,6 +41,7 @@ final class RunReportController
 
     public function __construct(
         private readonly CurrentCompany $currentCompany,
+        private readonly CompanyMailboxes $mailboxes,
     ) {}
 
     public function index(Request $request): View
@@ -62,6 +66,7 @@ final class RunReportController
             'runs' => $runs,
             'kind' => $kind,
             'isGroup' => $this->currentCompany->isGroup(),
+            'mailboxes' => MailboxHealth::of($this->currentCompany->scope(), $this->mailboxes),
         ]);
     }
 

@@ -11,11 +11,15 @@ use Illuminate\Support\Facades\Route;
 // the /soportes URL prefix and the "soportes." route-name prefix:
 // Route::get('nuevo', ...)->name('create')
 // becomes GET /soportes/nuevo named soportes.create.
+//
+// Every page needs a company in view that uses payment supports
+// (company.feature:soportes; core.companies.<CODE>.features): with SDC
+// selected they answer 404.
 
 // The inbox (ReceiptPolicy::viewAny: soportes.view), one receipt with its
 // files (ReceiptPolicy::view) and the reviewer's decision (soportes.review
 // in the form request; ReceiptPolicy::review in ReviewController).
-Route::middleware(['auth', 'can:viewAny,'.Receipt::class])->group(function () {
+Route::middleware(['auth', 'company.feature:soportes', 'can:viewAny,'.Receipt::class])->group(function () {
     Route::get('/', [InboxController::class, 'index'])->name('index');
 
     Route::middleware('can:view,soporte')->group(function () {
@@ -34,7 +38,7 @@ Route::middleware(['auth', 'can:viewAny,'.Receipt::class])->group(function () {
 
 // Upload of a payment receipt (ReceiptPolicy::create: soportes.upload).
 // Step 1 picks a client; step 2 (?cliente={id}) is the form.
-Route::middleware(['auth', 'can:create,'.Receipt::class])->group(function () {
+Route::middleware(['auth', 'company.feature:soportes', 'can:create,'.Receipt::class])->group(function () {
     Route::get('nuevo', [UploadController::class, 'create'])->name('create');
     Route::post('/', [UploadController::class, 'store'])->middleware('throttle:20,1')->name('store');
 });
