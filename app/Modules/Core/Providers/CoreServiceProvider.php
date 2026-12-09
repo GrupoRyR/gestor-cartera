@@ -22,6 +22,7 @@ use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Events\BatchAccepted;
 use App\Modules\Core\Contracts\GestionLogger;
 use App\Modules\Core\Http\Middleware\ContentSecurityPolicy;
+use App\Modules\Core\Http\Middleware\EnsureCompanyFeature;
 use App\Modules\Core\Http\Middleware\EnsureUserIsActive;
 use App\Modules\Core\Infrastructure\Activity\DatabaseGestionLogger;
 use App\Modules\Core\Infrastructure\Audit\DatabaseAuditLogger;
@@ -47,6 +48,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Kernel as FoundationHttpKernel;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
@@ -120,6 +122,10 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen(BatchAccepted::class, ImportReceivablesSnapshot::class);
         Event::listen(BatchAccepted::class, ImportAdvisors::class);
         Event::listen(BatchAccepted::class, ImportContacts::class);
+
+        // company.feature:<name>: 404 unless a company in view has the
+        // feature (core.companies.<CODE>.features).
+        $this->app->make(Router::class)->aliasMiddleware(EnsureCompanyFeature::ALIAS, EnsureCompanyFeature::class);
 
         $this->commands([BreakOverdueCommitmentsCommand::class, MigrateUsersCommand::class, MigrateActivitiesCommand::class, MigrateCommitmentsCommand::class, MigrateStatusesCommand::class, SuperAdminCommand::class, VerifyAuditChainCommand::class]);
 

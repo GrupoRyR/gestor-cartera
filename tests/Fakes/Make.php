@@ -20,6 +20,7 @@ use App\Modules\Core\Contracts\Enums\Bank;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Dataset;
 use App\Modules\Core\Contracts\Enums\LoadSource;
 use App\Modules\Core\Contracts\Enums\LoadStatus;
@@ -45,18 +46,34 @@ final class Make
         return ++self::$sequence;
     }
 
+    /**
+     * @param  list<CompanyFeature>|null  $features  Null: the company's defaults (features()).
+     */
     public static function company(
         CompanyCode $code = CompanyCode::SGX,
         ?string $name = null,
         ?int $graceDays = null,
         ?BrandPalette $palette = null,
+        ?array $features = null,
     ): Company {
         return new Company(
             code: $code,
             name: $name ?? $code->label(),
             graceDays: $graceDays ?? ($code === CompanyCode::SGX ? 15 : 5),
             palette: $palette ?? BrandPalette::official($code),
+            features: $features ?? self::features($code),
         );
+    }
+
+    /**
+     * The default features of a company, as core.companies ships them:
+     * every one in SGX, none in SDC.
+     *
+     * @return list<CompanyFeature>
+     */
+    public static function features(CompanyCode $code): array
+    {
+        return $code === CompanyCode::SGX ? CompanyFeature::cases() : [];
     }
 
     public static function userRef(?int $id = null, string $name = 'María Paula Rojas', ?string $email = null): UserRef
