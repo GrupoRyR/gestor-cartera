@@ -6,6 +6,7 @@ use App\Modules\Cobro\Circularizacion\CircularizationRun;
 use App\Modules\Cobro\Circularizacion\Console\SendCircularizationCommand;
 use App\Modules\Cobro\Console\DiagnoseBounceCommand;
 use App\Modules\Cobro\Console\ExpireStaleSendsCommand;
+use App\Modules\Cobro\Console\ReclassifyBouncesCommand;
 use App\Modules\Cobro\Console\SendWeeklyCollectionCommand;
 use App\Modules\Cobro\Console\SyncMailboxesCommand;
 use App\Modules\Cobro\Infrastructure\Mail\BounceLinked;
@@ -64,6 +65,7 @@ final class CobroServiceProvider extends ModuleServiceProvider
             SendCircularizationCommand::class,
             ExpireStaleSendsCommand::class,
             DiagnoseBounceCommand::class,
+            ReclassifyBouncesCommand::class,
         ]);
 
         // Exchange Online accepts 30 mails a minute per mailbox; the send
