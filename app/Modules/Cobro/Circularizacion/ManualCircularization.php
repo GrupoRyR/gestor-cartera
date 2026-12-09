@@ -41,8 +41,13 @@ final class ManualCircularization
     /**
      * What a send now would do for $company; the blockers in order: the
      * draft hold, a run of the month already started, a missing close.
+     * Counting the clients plans the company (RunPlanner::plan, the slow
+     * part), so a caller that already planned passes that list:
+     *
+     * @param  list<PlannedItem>|null  $planned  Clients planned today for $plannedCutoff (the preview's list); reused when the send reads that same cutoff.
+     * @param  bool  $countPending  false skips the count (pending stays 0): the POST, whose start() plans.
      */
-    public function check(CompanyCode $company): ManualSend
+    public function check(CompanyCode $company, ?array $planned = null, ?CarbonImmutable $plannedCutoff = null, bool $countPending = true): ManualSend
     {
         $definition = $this->definition();
         $slot = CircularizationRun::slotOf(CarbonImmutable::now(), $this->holidays);
@@ -63,7 +68,14 @@ final class ManualCircularization
             return $blocked(ManualBlocker::NoClose);
         }
 
-        $planned = $this->planner->plan($definition, $company, self::today(), $cutoff);
+        if (! $countPending) {
+            return new ManualSend($company, $slot, $close);
+        }
+
+        if ($planned === null || $plannedCutoff === null || ! $plannedCutoff->equalTo($cutoff)) {
+            $planned = $this->planner->plan($definition, $company, self::today(), $cutoff);
+        }
+
         $pending = count(array_filter($planned, fn (PlannedItem $item): bool => $item->status === ItemStatus::Pending));
 
         return new ManualSend($company, $slot, $close, pending: $pending);
