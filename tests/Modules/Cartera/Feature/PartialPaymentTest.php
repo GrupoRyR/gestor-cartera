@@ -282,12 +282,12 @@ describe('a partially paid commitment', function () {
 });
 
 describe('the link of the balance notice', function () {
-    it('opens the client file with a new commitment for the balance for the analyst of an SDC client', function () {
-        $this->actingAs(CarteraUsers::analyst());
+    it('opens the client file with a new commitment for the balance for the analyst or manager of an SDC client', function (Role $role) {
+        $this->actingAs(CarteraUsers::create($role));
 
         expect(app(EloquentAvisoService::class)->link(remainingBalanceNotice()))
             ->toBe(route('cartera.clientes.show', ['client' => 41, 'nuevo-compromiso' => 1, 'valor' => '1500000']));
-    });
+    })->with(['analyst' => [Role::PortfolioAnalyst], 'manager' => [Role::PortfolioManager]]);
 
     it('opens only the client file for whoever does not write the commitments', function (Role $role, string $company) {
         $this->actingAs(CarteraUsers::create($role));
@@ -296,7 +296,6 @@ describe('the link of the balance notice', function () {
             ->toBe(route('cartera.clientes.show', 41));
     })->with([
         'manager, advisor-written company' => [Role::PortfolioManager, 'SGX'],
-        'manager, SDC' => [Role::PortfolioManager, 'SDC'],
         'analyst, advisor-written company' => [Role::PortfolioAnalyst, 'SGX'],
     ]);
 
@@ -362,7 +361,7 @@ describe('the new commitment form', function () {
     });
 
     it('does not open for whoever cannot write commitments', function () {
-        $this->actingAs(CarteraUsers::manager())
+        $this->actingAs(CarteraUsers::viewer())
             ->get("/cartera/clientes/{$this->client->id}?nuevo-compromiso=1&valor=1500000")
             ->assertOk()
             ->assertDontSee('id="compromiso-nuevo"', false);

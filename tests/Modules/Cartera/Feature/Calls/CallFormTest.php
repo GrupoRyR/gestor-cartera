@@ -125,7 +125,8 @@ describe('the modal in the client file', function () {
     })->with([
         'the SDC analyst' => ['analyst', CompanyCode::SDC, true],
         'the SGX analyst' => ['analyst', CompanyCode::SGX, false],
-        'the SDC manager' => ['manager', CompanyCode::SDC, false],
+        'the SDC manager' => ['manager', CompanyCode::SDC, true],
+        'the SGX manager' => ['manager', CompanyCode::SGX, false],
     ]);
 
     it('opens on arrival from the follow-up notice', function () {

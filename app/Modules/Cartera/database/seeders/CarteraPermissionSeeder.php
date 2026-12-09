@@ -18,15 +18,16 @@ final class CarteraPermissionSeeder extends PermissionSeeder
      *
      * cartera.manage: write to a client's log (calls, notes, discounts
      * offered). Commitments follow Core's own rule instead (SDC analyst
-     * only), which the CompromisoService enforces.
+     * and manager), which the CompromisoService enforces.
      *
      * cartera.export: download the client list and the client file as Excel.
      *
      * cartera.commitments.write: create, edit, fulfil and cancel the payment
      * commitments of SDC clients, which CompromisoService allows only to the
-     * analyst (Part B, module 2, item 7). In SGX the advisor writes them, from
-     * the Asesores module. The service stays the authority; this permission
-     * only decides which buttons the screens show.
+     * analyst and the manager (Part B, module 2, item 7). In SGX the advisor
+     * writes them, from the Asesores module. The service stays the
+     * authority; this permission only decides which buttons the screens
+     * show.
      *
      * cartera.commitments.status: mark any commitment fulfilled or broken, in
      * SGX and SDC, including those the advisor created. The portfolio manager
@@ -48,7 +49,7 @@ final class CarteraPermissionSeeder extends PermissionSeeder
             'cartera.view' => $portfolioTeam,
             'cartera.manage' => $portfolioTeam,
             'cartera.export' => $portfolioTeam,
-            'cartera.commitments.write' => [Role::PortfolioAnalyst],
+            'cartera.commitments.write' => $portfolioTeam,
             'cartera.commitments.status' => $portfolioTeam,
             'cartera.clients.start_on_mine' => [Role::PortfolioAnalyst],
         ];

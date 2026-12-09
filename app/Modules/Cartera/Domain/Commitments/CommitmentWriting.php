@@ -2,11 +2,14 @@
 
 namespace App\Modules\Cartera\Domain\Commitments;
 
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 
 /**
- * Who writes the payment commitments of a company (Part B, module 2, item 7):
- * in SDC, where a single advisor sells, the portfolio analyst; in SGX, the
+ * Who writes the payment commitments of a company (Part B, module 2, item 7),
+ * by its feature advisor_writes_commitments: without it (SDC, where a single
+ * advisor sells), the portfolio analyst or manager; with it (SGX), the
  * advisor of the client, from the Asesores module, so the collection team
  * only marks them fulfilled or broken (cartera.commitments.status).
  *
@@ -16,11 +19,11 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 final class CommitmentWriting
 {
     /**
-     * Whether the collection team (the analyst) writes the commitments of the
-     * company.
+     * Whether the collection team (the analyst or manager) writes the
+     * commitments of the company.
      */
     public static function byCollector(CompanyCode $company): bool
     {
-        return $company === CompanyCode::SDC;
+        return ! app(CurrentCompany::class)->of($company)->has(CompanyFeature::AdvisorWritesCommitments);
     }
 }

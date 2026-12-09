@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Contracts\Exceptions\RecordNotFound;
 use App\Modules\Core\Infrastructure\Commitments\EloquentCompromisoService;
+use App\Modules\Core\Infrastructure\Companies\CompanyCatalog;
 use App\Modules\Core\Infrastructure\Persistence\ActivityRecord;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\AuditLogRecord;
@@ -22,7 +23,8 @@ use Tests\Modules\Core\Support\CoreUsers;
 
 /*
  * Who writes commitments (docs/arquitectura.md §6.5): in SGX the advisor of
- * the client, in SDC the portfolio analyst; the portfolio manager and analyst
+ * the client, in SDC the portfolio analyst or manager (the company feature
+ * advisor_writes_commitments decides); the portfolio manager and analyst
  * read them all and change their status (CommitmentStatusRuleTest). Agro Arango is an overdue SGX client of advisor 12
  * (Carlos); Granos Giraldo, an overdue SDC client of advisor 12 (Hernán).
  */
@@ -68,11 +70,24 @@ it('lets the SGX advisor of the client create, edit, fulfil and cancel its commi
         ->and(CommitmentRecord::query()->count())->toBe(2);
 });
 
-it('lets the portfolio analyst create, edit, fulfil and cancel the commitments of SDC', function () {
-    $this->actingAs($this->people['mariaPaula']);
+it('lets the portfolio analyst or manager create, edit, fulfil and cancel the commitments of SDC', function (string $writer) {
+    $this->actingAs($this->people[$writer]);
 
     expect(writeCommitmentsEveryWay($this->granos->id, $this->dueDate))->toBe([CommitmentStatus::Fulfilled, CommitmentStatus::Cancelled])
         ->and(CommitmentRecord::query()->count())->toBe(2);
+})->with(['the portfolio analyst' => ['mariaPaula'], 'the portfolio manager' => ['miguel']]);
+
+it('reads who writes from the company feature advisor_writes_commitments', function () {
+    // Turned off for SGX, its portfolio team writes and its advisor no longer does.
+    config(['core.companies.SGX.features.advisor_writes_commitments' => false]);
+    app(CompanyCatalog::class)->refresh();
+
+    $this->actingAs($this->people['miguel']);
+    expect(writeCommitmentsEveryWay($this->agro->id, $this->dueDate))->toBe([CommitmentStatus::Fulfilled, CommitmentStatus::Cancelled]);
+
+    $this->actingAs($this->people['carlos']);
+    expect(fn () => CommitmentRecords::service()->create(new NewCommitment($this->agro->id, $this->dueDate, 1)))
+        ->toThrow(AuthorizationException::class);
 });
 
 it('refuses anyone else who sees the client to create, edit or cancel, without writing anything', function (string $writer, string $client) {
@@ -93,7 +108,6 @@ it('refuses anyone else who sees the client to create, edit or cancel, without w
     'the SGX portfolio analyst' => ['mariaPaula', 'agro'],
     'the SGX portfolio manager' => ['miguel', 'agro'],
     'the SDC advisor of the client' => ['hernan', 'granos'],
-    'the SDC portfolio manager' => ['miguel', 'granos'],
 ]);
 
 it('refuses an admin and the sales manager of the advisor\'s team', function (Role $role) {

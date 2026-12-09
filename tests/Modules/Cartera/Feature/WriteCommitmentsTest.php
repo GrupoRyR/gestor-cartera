@@ -52,7 +52,7 @@ it('sends guests to the sign-in page', function () {
     $this->post('/cartera/compromisos/1/anular', [])->assertRedirect('/login');
 });
 
-it('refuses to create, edit and cancel to everyone but the analyst, the manager included', function (?Role $role) {
+it('refuses to create, edit and cancel to everyone but the analyst and the manager', function (?Role $role) {
     $commitment = sdcCommitment();
     $user = $role === null ? CarteraUsers::viewer() : CarteraUsers::create($role);
     $payload = ['compromiso' => ['fecha' => $this->tomorrow->toDateString(), 'valor' => '500000']];
@@ -64,7 +64,6 @@ it('refuses to create, edit and cancel to everyone but the analyst, the manager 
     $this->fakes->compromisos->assertNothingCreated();
     expect($this->fakes->compromisos->all())->toBe([$commitment]);
 })->with([
-    'portfolio manager' => [Role::PortfolioManager],
     'advisor' => [Role::SalesAdvisor],
     'sales manager' => [Role::SalesManager],
     'only cartera.view' => [null],
@@ -300,7 +299,7 @@ describe('the client file', function () {
             ->and($html)->not->toContain(route('cartera.compromisos.incumplir', $cancelled->id));
     });
 
-    it('lets the manager only change the status', function () {
+    it('lets the manager write SDC commitments like the analyst', function () {
         $commitment = sdcCommitment();
 
         $html = $this->actingAs(CarteraUsers::manager())->get($this->file)->assertOk()->getContent();
@@ -308,9 +307,9 @@ describe('the client file', function () {
         expect($html)->toContain(Money::format($commitment->amount))
             ->and($html)->toContain('action="'.route('cartera.compromisos.cumplir', $commitment->id).'"')
             ->and($html)->toContain('action="'.route('cartera.compromisos.incumplir', $commitment->id).'"')
-            ->and($html)->not->toContain('data-modal-open="compromiso-nuevo"')
-            ->and($html)->not->toContain('data-modal-open="compromiso-'.$commitment->id.'-editar"')
-            ->and($html)->not->toContain('data-modal-open="compromiso-'.$commitment->id.'-anular"');
+            ->and($html)->toContain('data-modal-open="compromiso-nuevo"')
+            ->and($html)->toContain('data-modal-open="compromiso-'.$commitment->id.'-editar"')
+            ->and($html)->toContain('data-modal-open="compromiso-'.$commitment->id.'-anular"');
     });
 
     it('says SGX commitments are written by the advisor, and lets the analyst change their status', function () {

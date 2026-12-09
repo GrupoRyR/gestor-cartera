@@ -19,13 +19,13 @@ it('gives every Cartera permission to the portfolio manager, the analyst and the
     }
 })->with('cartera permissions');
 
-it('lets only the analyst write commitments, like the Core service', function () {
+it('lets only the analyst and the manager write commitments, like the Core service in SDC', function () {
     $this->seed(CorePermissionSeeder::class);
     $this->seed(CarteraPermissionSeeder::class);
 
     foreach (Role::cases() as $role) {
         expect(SpatieRole::findByName($role->value, 'web')->hasPermissionTo('cartera.commitments.write'))
-            ->toBe($role === Role::PortfolioAnalyst, $role->value);
+            ->toBe(in_array($role, [Role::PortfolioManager, Role::PortfolioAnalyst], true), $role->value);
     }
 });
 
