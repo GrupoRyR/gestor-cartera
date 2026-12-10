@@ -7,7 +7,8 @@
     newest first. $runs: paginator of Run with "<status>_count" for each
     reported ItemStatus; $kind: the ?RunKind filter (?tipo=); $isGroup:
     shows each run's company; $mailboxes: list of MailboxHealth, one per
-    company inbox, shown above the runs.
+    company inbox, shown above the runs; $upcoming: null, or the list of
+    UpcomingSends::for() shown as «Próximos envíos».
 --}}
 @php
     $tabs = [
@@ -61,6 +62,10 @@
                     @endif
                 @endforeach
             </section>
+        @endif
+
+        @if ($upcoming !== null)
+            @include('cobro::lotes.proximos', ['sends' => $upcoming, 'isGroup' => $isGroup])
         @endif
 
         <x-ui.tabs :label="__('cobro::lotes.filtros.etiqueta')" :items="$tabs" :current="$kind?->value ?? 'todos'" />
