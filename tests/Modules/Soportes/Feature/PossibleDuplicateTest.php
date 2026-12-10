@@ -8,6 +8,7 @@ use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use App\Modules\Soportes\Infrastructure\Models\ReceiptFile;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Fakes\ContractFakes;
 use Tests\Modules\Soportes\Support\OverdueClient;
@@ -110,6 +111,7 @@ describe('marking on upload', function () {
             ->and($otherData->fresh()->possible_duplicate_of)->toBeNull()
             ->and($sameData->fresh()->possible_duplicate_of)->toBe($legacy->id);
     });
+
     it('matches the payment date whatever time of day the new receipt carries', function () {
         $first = duplicateUpload(file: 'a');
         $second = duplicateUpload(paidAt: '2026-11-18 15:30:00', file: 'b');
@@ -164,6 +166,47 @@ describe('the mark on screen', function () {
             ->and($html)->toMatch('/<dialog[^>]*id="rechazar-duplicado"/')
             ->and($html)->toContain("¿Rechazas este soporte como duplicado de #{$this->original->id}?")
             ->and(strpos($html, 'Marcar aplicado'))->toBeLessThan(strpos($html, 'data-modal-open="rechazar-duplicado"'));
+    });
+
+    it('points the mark to the next earlier match still standing once the original is rejected', function () {
+        $third = duplicateUpload(file: 'c');
+        $this->original->forceFill(['status' => ReceiptStatus::Rejected, 'rejection_reason' => 'Ilegible.'])->save();
+        $analyst = SoportesUsers::analyst();
+
+        expect($third->possible_duplicate_of)->toBe($this->original->id);
+
+        $this->actingAs($analyst)->get('/soportes')->assertOk()
+            ->assertSee("Posible duplicado de #{$this->duplicate->id}")
+            ->assertDontSee("Posible duplicado de #{$this->original->id}");
+
+        $html = $this->actingAs($analyst)->get("/soportes/{$third->id}")->assertOk()->getContent();
+
+        expect($html)->toContain("Posible duplicado de #{$this->duplicate->id}")
+            ->and($html)->toContain('value="Duplicado de #'.$this->duplicate->id.'"');
+    });
+
+    it('finds the standing matches of the whole inbox page in a fixed number of queries', function () {
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs(SoportesUsers::analyst())->get('/soportes')->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        duplicateUpload(file: 'c');
+        $this->original->forceFill(['status' => ReceiptStatus::Rejected, 'rejection_reason' => 'Ilegible.'])->save();
+        $queries(); // Warm-up: the first request also loads the permission cache.
+        $few = $queries();
+
+        // More receipts whose original is rejected, as if uploaded before.
+        foreach (['d', 'e', 'f'] as $file) {
+            duplicateUpload(file: $file)->forceFill(['possible_duplicate_of' => $this->original->id])->save();
+        }
+
+        expect(Receipt::query()->where('possible_duplicate_of', $this->original->id)->count())->toBe(5)
+            ->and($queries())->toBe($few);
     });
 
     it('rejects the duplicate in one step with the reason Duplicado', function () {

@@ -5,6 +5,7 @@ namespace App\Modules\Soportes\Http\Controllers;
 use App\Models\User;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Enums\Role;
+use App\Modules\Soportes\Application\Duplicates\StandingDuplicates;
 use App\Modules\Soportes\Application\Inbox\InboxFilter;
 use App\Modules\Soportes\Application\Inbox\VisibleReceipts;
 use App\Modules\Soportes\Domain\ReceiptStatus;
@@ -23,7 +24,7 @@ final readonly class InboxController
 {
     private const int PER_PAGE = 25;
 
-    public function __construct(private VisibleReceipts $visible) {}
+    public function __construct(private VisibleReceipts $visible, private StandingDuplicates $duplicates) {}
 
     public function index(Request $request, CurrentCompany $current): View
     {
@@ -49,9 +50,13 @@ final readonly class InboxController
             ? $receipts->oldest()->orderBy('id')
             : $receipts->latest('reviewed_at')->orderByDesc('id');
 
+        $receipts = $receipts->paginate(self::PER_PAGE);
+
         return view('soportes::bandeja.index', [
             'filter' => $filter,
-            'receipts' => $receipts->paginate(self::PER_PAGE),
+            'receipts' => $receipts,
+            // Only reviewers see the mark: an advisor never learns the ids of other advisors' receipts.
+            'duplicates' => $user->can('soportes.review') ? $this->duplicates->of($receipts->items()) : [],
             'counts' => $counts,
             'isGroup' => $current->isGroup(),
             'general' => $user->can('soportes.review') || $user->hasRole(Role::SuperAdmin->value),

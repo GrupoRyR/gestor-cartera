@@ -115,18 +115,6 @@ final class Receipt extends Model
     }
 
     /**
-     * The id of the earlier receipt this one may duplicate, while that
-     * receipt is not rejected: once it is, the mark no longer holds. Load
-     * possibleDuplicate first to avoid one query per receipt.
-     */
-    public function standingDuplicateOf(): ?int
-    {
-        $original = $this->possibleDuplicate;
-
-        return $original === null || $original->status === ReceiptStatus::Rejected ? null : $original->id;
-    }
-
-    /**
      * Users are soft-deleted; the receipt still names who uploaded it.
      *
      * @return BelongsTo<User, $this>

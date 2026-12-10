@@ -2,11 +2,13 @@
 
 namespace App\Modules\Soportes\Http\Controllers;
 
+use App\Modules\Soportes\Application\Duplicates\StandingDuplicates;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use App\Modules\Soportes\Infrastructure\Models\ReceiptFile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -26,9 +28,10 @@ final readonly class ReceiptController
 
     /**
      * GET /soportes/{soporte} (soportes.show): the payment data, its status
-     * and review, the invoices it covers and its files.
+     * and review, the invoices it covers and its files. A reviewer also gets
+     * the earlier receipt it may duplicate, if any (StandingDuplicates).
      */
-    public function show(Receipt $soporte): View
+    public function show(Receipt $soporte, Request $request, StandingDuplicates $duplicates): View
     {
         $soporte->load([
             'invoices' => fn (HasMany $query) => $query->orderBy('due_at')->orderBy('document_number'),
@@ -38,7 +41,10 @@ final readonly class ReceiptController
             'possibleDuplicate:id,status',
         ]);
 
-        return view('soportes::detalle.show', ['receipt' => $soporte]);
+        return view('soportes::detalle.show', [
+            'receipt' => $soporte,
+            'duplicateOf' => $request->user()?->can('soportes.review') ? ($duplicates->of([$soporte])[$soporte->id] ?? null) : null,
+        ]);
     }
 
     /**

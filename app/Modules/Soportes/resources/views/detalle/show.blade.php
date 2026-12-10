@@ -9,12 +9,12 @@
     inline route (soportes.files.show), never in a frame: the app forbids
     framing (X-Frame-Options DENY, frame-ancestors 'none'). A reviewer who
     may still decide (ReceiptPolicy::review) gets the apply and reject
-    forms (soportes.apply, soportes.reject), which come back here. A receipt
-    marked possible_duplicate_of shows reviewers (soportes.review) a warning
-    linking to the earlier receipt and, while they may still decide,
-    «Rechazar por duplicado» after the apply form: a dialog asks to confirm
-    before it rejects with the reason «Duplicado de #N». Both go once
-    receipt N is rejected.
+    forms (soportes.apply, soportes.reject), which come back here.
+    $duplicateOf: for a reviewer (soportes.review), the earlier receipt this
+    one may duplicate and that is not rejected (StandingDuplicates), else
+    null. It shows a warning linking to it and, while the reviewer may
+    still decide, «Rechazar por duplicado» after the apply form: a dialog
+    asks to confirm before it rejects with the reason «Duplicado de #N».
 --}}
 @php
     $columns = [
@@ -24,8 +24,6 @@
         ['key' => 'days', 'label' => __('soportes::detalle.facturas.columnas.dias'), 'align' => 'end'],
         ['key' => 'balance', 'label' => __('soportes::detalle.facturas.columnas.saldo'), 'align' => 'end'],
     ];
-
-    $duplicateOf = auth()->user()?->can('soportes.review') ? $receipt->standingDuplicateOf() : null;
 @endphp
 
 <x-layouts.app :title="$receipt->client_name">
