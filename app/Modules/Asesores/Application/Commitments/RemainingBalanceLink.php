@@ -2,14 +2,16 @@
 
 namespace App\Modules\Asesores\Application\Commitments;
 
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\Notice;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Illuminate\Support\Facades\Auth;
 
 /**
  * Where the balance notice of a partial payment leads in Asesores
  * (AsesoresServiceProvider registers it with AvisoService::linkUsing()): the
  * client file, for whoever opens Asesores, in the companies where advisors
- * write commitments (asesores.commitment_companies). Whoever writes them
+ * write commitments (AdvisorCommitments). Whoever writes them
  * (the advisor) lands with "Nuevo compromiso" open and the balance as its
  * value.
  *
@@ -23,12 +25,14 @@ final class RemainingBalanceLink
     public function __invoke(Notice $notice): ?string
     {
         $user = Auth::user();
+        $company = CompanyCode::tryFrom((string) $notice->company);
 
         if ($user === null
             || ! $user->can('asesores.view')
             || $notice->subjectType !== 'client'
             || $notice->subjectId === null
-            || ! in_array($notice->company, (array) config('asesores.commitment_companies'), true)) {
+            || $company === null
+            || ! AdvisorCommitments::in(app(CurrentCompany::class)->of($company))) {
             return null;
         }
 

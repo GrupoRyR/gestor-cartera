@@ -5,8 +5,10 @@ namespace App\Modules\Core\Application\Auth;
 use App\Models\User;
 use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Infrastructure\Auth\SendAdvisorRoleNotice;
+use App\Modules\Core\Infrastructure\Companies\CompanyCatalog;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\CompanyRecord;
 use Carbon\CarbonImmutable;
@@ -38,6 +40,7 @@ final class SignInWithMicrosoft
         private readonly AuditLogger $audit,
         private readonly ConnectionInterface $database,
         private readonly Config $config,
+        private readonly CompanyCatalog $companies,
     ) {}
 
     /**
@@ -210,7 +213,9 @@ final class SignInWithMicrosoft
 
     /**
      * A user without a role for whom this sign-in linked an advisor becomes
-     * "asesor" of the companies of those advisors. Advisors linked before do
+     * "asesor" of the companies of those advisors that have the advisor
+     * portal (CompanyFeature::AdvisorPortal; the advisor stays linked in the
+     * others, with no role or company for them). Advisors linked before do
      * not count: an admin who took every role away to revoke the access must
      * not see it come back at the next sign-in. IT and internal control get a
      * notice of every role given here (audit S-17).
@@ -226,7 +231,11 @@ final class SignInWithMicrosoft
         $advisorCompanies = array_map(fn (AdvisorRecord $advisor): CompanyCode => $advisor->company, $linked);
         $companies = array_values(array_map(
             fn (CompanyCode $code): string => $code->value,
-            array_filter(CompanyCode::cases(), fn (CompanyCode $code): bool => in_array($code, $advisorCompanies, true)),
+            array_filter(
+                CompanyCode::cases(),
+                fn (CompanyCode $code): bool => in_array($code, $advisorCompanies, true)
+                    && $this->companies->get($code)->has(CompanyFeature::AdvisorPortal),
+            ),
         ));
 
         if ($companies === []) {

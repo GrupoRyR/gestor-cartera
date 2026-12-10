@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Application\Commitments\CommitmentWriteRule;
 use App\Modules\Core\Contracts\CompromisoService;
 use App\Modules\Core\Contracts\Data\CommitmentChanges;
 use App\Modules\Core\Contracts\Data\CommitmentQuery;
@@ -7,6 +8,7 @@ use App\Modules\Core\Contracts\Data\NewCommitment;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Contracts\Exceptions\RecordNotFound;
 use App\Modules\Core\Infrastructure\Commitments\EloquentCompromisoService;
@@ -19,6 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Modules\Core\Support\CarteraRecords;
 use Tests\Modules\Core\Support\CommitmentRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 
 /*
@@ -29,6 +32,10 @@ use Tests\Modules\Core\Support\CoreUsers;
  * (Carlos); Granos Giraldo, an overdue SDC client of advisor 12 (Hernán).
  */
 beforeEach(function () {
+    // SDC with the advisor portal, so its advisor sees the client and the
+    // write rule itself refuses him (advisor_writes_commitments is off).
+    CompanyFeatures::openSdcAdvisorPortal();
+
     $this->travelTo(CarteraRecords::at('2026-10-15 09:30:00'));
     $this->people = CommitmentRecords::people();
     $this->agro = CarteraRecords::client('Agro Arango', ['advisor_code' => 12, 'status' => ClientStatus::Overdue]);
@@ -88,6 +95,18 @@ it('reads who writes from the company feature advisor_writes_commitments', funct
     $this->actingAs($this->people['carlos']);
     expect(fn () => CommitmentRecords::service()->create(new NewCommitment($this->agro->id, $this->dueDate, 1)))
         ->toThrow(AuthorizationException::class);
+});
+
+it('keeps the commitments with the portfolio team where advisors write them but have no portal', function () {
+    // SDC with advisor_writes_commitments on and advisor_portal off: its
+    // advisor sees no client there, so only the portfolio team can write.
+    CompanyFeatures::turn(CompanyCode::SDC, CompanyFeature::AdvisorPortal, false);
+    CompanyFeatures::turn(CompanyCode::SDC, CompanyFeature::AdvisorWritesCommitments, true);
+
+    expect(app(CommitmentWriteRule::class)->advisorWrites(CompanyCode::SDC))->toBeFalse();
+
+    $this->actingAs($this->people['miguel']);
+    expect(writeCommitmentsEveryWay($this->granos->id, $this->dueDate))->toBe([CommitmentStatus::Fulfilled, CommitmentStatus::Cancelled]);
 });
 
 it('refuses anyone else who sees the client to create, edit or cancel, without writing anything', function (string $writer, string $client) {

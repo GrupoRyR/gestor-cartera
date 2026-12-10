@@ -12,6 +12,7 @@ use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use App\Modules\Core\Infrastructure\Persistence\PortfolioLoadRecord;
 use Tests\Modules\Core\Support\CarteraRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\TeamUsers;
 
@@ -25,6 +26,10 @@ use Tests\Modules\Core\Support\TeamUsers;
  * is also linked to SDC-50; María Paula is the portfolio analyst. SGX-12 in
  * SDC (Hernán) belongs to nobody. Today is 2026-10-16 and every company's
  * latest snapshot is cut on 2026-10-15.
+ *
+ * Unlike production, SDC has the advisor portal here, so the cast spans both
+ * companies. Tests of the default (no portal in SDC) close it again, like
+ * Feature/Access/CompanyFeatureTest.
  *
  * Latest snapshot, by client (balance, days overdue):
  *
@@ -69,6 +74,11 @@ final class AdvisorWorld
     {
         (new CorePermissionSeeder)->run();
         (new AsesoresPermissionSeeder)->run();
+
+        // SDC opens the advisor portal here, so Gloria's team spans both
+        // companies; its commitments stay with the portfolio team. Tests of
+        // the default (no portal in SDC) close it again.
+        CompanyFeatures::openSdcAdvisorPortal();
 
         $world = new self;
         $world->people();

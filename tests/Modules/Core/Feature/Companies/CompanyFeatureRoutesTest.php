@@ -54,6 +54,7 @@ it('guards every route of the module with its feature, the API included', functi
 })->with([
     'Soportes' => ['soportes', CompanyFeature::Soportes],
     'Comisiones' => ['comisiones', CompanyFeature::Comisiones],
+    'Asesores' => ['asesores', CompanyFeature::AdvisorPortal],
 ]);
 
 it('names only known features', function () {

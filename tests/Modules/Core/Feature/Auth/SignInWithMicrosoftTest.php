@@ -7,6 +7,7 @@ use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Database\Seeders\CorePermissionSeeder;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\AuditLogRecord;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\FakeIdentityProvider;
 
@@ -57,7 +58,7 @@ describe('advisor matching', function () {
     });
 
     it('matches advisors only for e-mails of the company domains (audit S-17)', function (string $email, bool $matched) {
-        $advisor = AdvisorRecord::factory()->create(['company' => CompanyCode::SDC, 'code' => 5, 'email' => $email]);
+        $advisor = AdvisorRecord::factory()->create(['company' => CompanyCode::SGX, 'code' => 5, 'email' => $email]);
 
         $user = signInWithMicrosoft($email);
 
@@ -84,6 +85,8 @@ describe('advisor matching', function () {
 
 describe('role matching', function () {
     it('makes a user without a role the advisor of the companies of their advisors', function () {
+        // The advisor portal decides which companies an advisor gets (core.companies.<CODE>.features).
+        CompanyFeatures::openSdcAdvisorPortal();
         AdvisorRecord::factory()->create(['company' => CompanyCode::SDC, 'code' => 5, 'email' => 'ana.gomez@segurex.com']);
         AdvisorRecord::factory()->create(['company' => CompanyCode::SGX, 'code' => 12, 'email' => 'ana.gomez@segurex.com']);
 
@@ -97,6 +100,30 @@ describe('role matching', function () {
             ->and($assigned->subject_id)->toBe((string) $user->id)
             ->and($assigned->changes)->toEqual(['role' => 'asesor', 'companies' => ['SGX', 'SDC']])
             ->and($assigned->context)->toEqual(['source' => 'microsoft']);
+    });
+
+    it('gives an advisor only the companies with the advisor portal', function () {
+        $sdc = AdvisorRecord::factory()->create(['company' => CompanyCode::SDC, 'code' => 5, 'email' => 'ana.gomez@segurex.com']);
+        AdvisorRecord::factory()->create(['company' => CompanyCode::SGX, 'code' => 12, 'email' => 'ana.gomez@segurex.com']);
+
+        $user = signInWithMicrosoft('ana.gomez@segurex.com');
+
+        expect($user->fresh()?->getRoleNames()->all())->toBe([Role::SalesAdvisor->value])
+            ->and(assignedCompanies($user))->toBe(['SGX'])
+            ->and($sdc->refresh()->user_id)->toBe($user->id)
+            ->and(AuditLogRecord::query()->where('action', 'core.user.role_assigned')->sole()->changes)
+            ->toEqual(['role' => 'asesor', 'companies' => ['SGX']]);
+    });
+
+    it('links an advisor of a company without the advisor portal but gives no role for it', function () {
+        $advisor = AdvisorRecord::factory()->create(['company' => CompanyCode::SDC, 'code' => 5, 'email' => 'ana.gomez@segurex.com']);
+
+        $user = signInWithMicrosoft('ana.gomez@segurex.com');
+
+        expect($advisor->refresh()->user_id)->toBe($user->id)
+            ->and($user->fresh()?->getRoleNames()->all())->toBe([])
+            ->and(assignedCompanies($user))->toBe([])
+            ->and(AuditLogRecord::query()->where('action', 'core.user.role_assigned')->exists())->toBeFalse();
     });
 
     it('does not give back a role taken away from a user whose advisor was linked before', function () {

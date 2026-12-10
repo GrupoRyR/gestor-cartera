@@ -1,6 +1,7 @@
 @use('App\Modules\Cartera\Application\Calls\AttachCommitment')
 @use('App\Modules\Cartera\Application\Commitments\SuggestedAmount')
 @use('App\Modules\Cartera\Domain\Commitments\CommitmentWriting')
+@inject('companies', 'App\Modules\Core\Contracts\CurrentCompany')
 @use('App\Modules\Core\Contracts\Enums\CommitmentStatus')
 @use('App\Support\Formatting\DateFormat')
 @use('App\Support\Formatting\Money')
@@ -15,7 +16,7 @@
     value for whoever may write. $file, $client.
 --}}
 @php
-    $collectorWrites = CommitmentWriting::byCollector($client->company);
+    $collectorWrites = CommitmentWriting::byCollector($companies->of($client->company));
     $canWrite = $collectorWrites && auth()->user()?->can('cartera.commitments.write');
     $canChangeStatus = auth()->user()?->can('cartera.commitments.status') ?? false;
     $suggestedAmount = SuggestedAmount::from(request()->query('valor'));

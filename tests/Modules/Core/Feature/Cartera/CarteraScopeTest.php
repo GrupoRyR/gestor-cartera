@@ -9,6 +9,7 @@ use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use App\Modules\Core\Infrastructure\Portfolio\EloquentCarteraRepository;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\Modules\Core\Support\CarteraRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\TeamUsers;
 
@@ -82,6 +83,7 @@ it('never shows an asesor the clients of the same advisor code in the other comp
 });
 
 it('shows a sales manager the clients of their team and of the advisors linked to them', function () {
+    CompanyFeatures::openSdcAdvisorPortal();
     $this->actingAs($this->gloria);
     CarteraRecords::switchTo(null);
     $cartera = CarteraRecords::repository();
@@ -90,6 +92,27 @@ it('shows a sales manager the clients of their team and of the advisors linked t
         ->and($cartera->client($this->clients['agro']->id))->toBeNull()
         ->and($cartera->client($this->clients['granos']->id)?->summary->name)->toBe('Granos Giraldo')
         ->and(CarteraRecords::advisors())->toBe(['SGX-30 Felipe Ospina', 'SDC-40 Juliana Restrepo', 'SDC-50 Laura Vélez']);
+});
+
+it('shows advisors and sales managers nothing of a company without the advisor portal', function () {
+    AdvisorRecord::query()->where('company', CompanyCode::SDC)->where('code', 12)->update(['user_id' => $this->ana->id]);
+
+    $this->actingAs($this->gloria);
+    CarteraRecords::switchTo(null);
+    $cartera = CarteraRecords::repository();
+
+    expect(CarteraRecords::names())->toBe(['Comercial Castaño'])
+        ->and($cartera->client($this->clients['granos']->id))->toBeNull()
+        ->and(CarteraRecords::advisors())->toBe(['SGX-30 Felipe Ospina'])
+        ->and(CarteraRecords::names(new ClientQuery(companies: [CompanyCode::SDC])))->toBe([]);
+
+    CarteraRecords::switchTo(CompanyCode::SDC);
+    expect(CarteraRecords::names())->toBe([]);
+
+    $this->actingAs($this->ana);
+    CarteraRecords::switchTo(null);
+    expect(CarteraRecords::names())->toBe(['Agro Arango'])
+        ->and(CarteraRecords::repository()->client($this->clients['equipos']->id))->toBeNull();
 });
 
 it('shows every client and advisor to portfolio managers, analysts and admins', function (Role $role) {

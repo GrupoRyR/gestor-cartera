@@ -79,7 +79,7 @@ final readonly class RemainingBalanceNotice
      */
     public function recipients(ClientRecord $client): array
     {
-        if (CommitmentWriteRule::advisorWrites($client->company)) {
+        if ($this->rule->advisorWrites($client->company)) {
             $advisor = $this->advisorUser($client);
 
             if ($advisor !== null) {
@@ -95,7 +95,7 @@ final readonly class RemainingBalanceNotice
             return [$gestor];
         }
 
-        $role = CommitmentWriteRule::advisorWrites($client->company) ? Role::PortfolioManager : Role::PortfolioAnalyst;
+        $role = $this->rule->advisorWrites($client->company) ? Role::PortfolioManager : Role::PortfolioAnalyst;
 
         /** @var list<int> */
         return self::enabledUsers()

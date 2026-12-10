@@ -312,13 +312,13 @@ describe('the client file', function () {
             ->and($html)->toContain('data-modal-open="compromiso-'.$commitment->id.'-anular"');
     });
 
-    it('says SGX commitments are written by the advisor, and lets the analyst change their status', function () {
+    it('says SGX commitments are written by the advisor, and lets the analyst or manager change their status', function (string $who) {
         $this->fakes->currentCompany->switchTo(null);
         $sgx = CarteraWorld::client($this->fakes, name: 'Cliente de SGX', company: CompanyCode::SGX, overdue: 1_000_000);
         $commitment = Make::commitment(company: CompanyCode::SGX, clientId: $sgx->id, clientName: 'Cliente de SGX', status: CommitmentStatus::Pending);
         $this->fakes->compromisos->add($commitment);
 
-        $html = $this->actingAs(CarteraUsers::analyst())
+        $html = $this->actingAs($who === 'manager' ? CarteraUsers::manager() : CarteraUsers::analyst())
             ->get("/cartera/clientes/{$sgx->id}")
             ->assertOk()
             ->assertSeeText('En SGX los compromisos los registra el asesor del cliente; aquí puedes marcarlos cumplidos o incumplidos.')
@@ -329,7 +329,7 @@ describe('the client file', function () {
             ->and($html)->not->toContain('data-modal-open="compromiso-nuevo"')
             ->and($html)->not->toContain('data-modal-open="compromiso-'.$commitment->id.'-editar"')
             ->and($html)->not->toContain('data-modal-open="compromiso-'.$commitment->id.'-anular"');
-    });
+    })->with(['analyst' => ['analyst'], 'manager' => ['manager']]);
 
     it('reopens the form that failed, with what was typed', function () {
         $commitment = sdcCommitment();

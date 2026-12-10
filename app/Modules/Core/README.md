@@ -74,12 +74,12 @@ Los valores de la tabla son los de siembra (`config('core.companies')`). Los vig
 | `created_by` | Quién lo registró. Un usuario con compromisos no se borra del todo; con el borrado lógico se sigue mostrando como autor. |
 | `fulfilled_at`, `broken_at`, `cancelled_at`, `cancellation_reason` | Cuándo se cumplió, se incumplió o se anuló, y el motivo de la anulación. |
 
-**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`). Lo decide la función `advisor_writes_commitments` de la empresa del cliente (ver «Funciones por empresa»):
+**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`). Lo deciden las funciones `advisor_portal` y `advisor_writes_commitments` de la empresa del cliente (ver «Funciones por empresa»):
 
 | Empresa del cliente | Escribe |
 |---|---|
-| Con la función (SGX) | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
-| Sin la función (SDC) | La analista o el gerente de cartera (`analista_cartera`, `gerente_cartera`). |
+| Con las dos funciones (SGX) | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
+| Sin alguna de ellas (SDC) | La analista o el gerente de cartera (`analista_cartera`, `gerente_cartera`). |
 
 - Cualquier otro usuario que ve al cliente recibe `AuthorizationException`: `admin`, `superadmin`, `gerente_comercial`, la analista y el gerente en SGX, y el asesor en SDC no crean, editan ni anulan.
 
@@ -186,6 +186,7 @@ Si falta la fila de una empresa, usa los valores de `config('core.companies')` y
 | `AdvisorWritesCommitments` | `advisor_writes_commitments` | sí | no |
 
 - `CompanyCatalog` las pone en `Company::$features`; una que falta en la configuración está apagada. Los demás módulos preguntan con `$company->has(CompanyFeature::Soportes)` o, para las empresas a la vista, `CompanyFeature::Soportes->inAny($currentCompany->scope())`.
+- `advisor_writes_commitments` solo cuenta junto con `advisor_portal`: sin el portal el asesor no ve los clientes de esa empresa, así que los compromisos siguen con la analista y el gerente de cartera (`CommitmentWriteRule::advisorWrites()`).
 - El middleware de ruta `company.feature:<valor>` (`Http\Middleware\EnsureCompanyFeature`, alias que registra Core) responde 404, como si la página no existiera, cuando a todas las empresas a la vista (`CurrentCompany::scope()`, así que sigue al selector de empresa) les falta la función (`CompanyFeature::isOffIn()`). En la vista de grupo basta con que una la tenga. Un usuario que no trabaja en ninguna empresa (un rol solo de módulo, como el aprobador de Comisiones, que se da por consola sin empresas) pasa: deciden los permisos de la ruta, como antes. Va después de `auth`. Para ocultar una entrada del menú con la misma regla, el módulo define una habilidad del Gate (por ejemplo `menu:soportes.view`) que pide el permiso y `! $feature->isOffIn($currentCompany->scope())`.
 
 **Pantalla Parámetros.** Para administradores (TI, «Usuarios, parámetros y buzones» en A.5) y para el gerente de cartera, que ajusta las reglas de estado de la cartera: el permiso `core.companies.manage`, que `CorePermissionSeeder` da a `admin` y a `gerente_cartera`. Aparece en el menú como «Parámetros», en el grupo «Administración», después de «Equipo» (`order: 910`), así que el inicio de un administrador sigue siendo Equipo. El gerente de cartera ve «Parámetros» sin «Equipo»; mientras ningún otro módulo le registre una pantalla, `HomeController` lo lleva a Parámetros como su inicio. La pantalla muestra y edita las dos empresas, sin importar las empresas asignadas al usuario. Los demás roles (`analista_cartera`, `asesor`, `gerente_comercial`, `tesoreria`) reciben 403 en todas sus rutas y los invitados van a `/login`.
@@ -401,6 +402,8 @@ Solo se escriben los clientes cuyos valores cambian. Cuando cambia el estado de 
 | `tesoreria` o sin rol | Ninguno. |
 | Invitado, inactivo o eliminado | Ninguno: no tiene empresas (`CompanyAccess`). |
 
+`asesor` y `gerente_comercial` solo ven las empresas con portal de asesores (función `advisor_portal`, ver «Funciones por empresa»): en SDC no ven ningún cliente, aunque sus asesores de SAP sigan cargados y vinculados. Si además tienen un rol de la primera fila, ese rol manda y ven todo.
+
 - Un cliente es de un asesor por empresa y código (`clients.company` y `clients.advisor_code`): el 12 de SGX y el 12 de SDC son asesores distintos.
 - Un usuario con varios roles ve la suma de lo que ve cada uno.
 - Lo que está fuera del alcance no existe: listas vacías, `client()` en `null` y `openInvoices()` vacío. Los clientes eliminados (borrado lógico) nunca aparecen.
@@ -564,7 +567,8 @@ Un usuario con sesión que abre una ruta de invitados vuelve a `/`.
 1. **Tenant.** El claim `tid` debe ser igual a `MICROSOFT_TENANT_ID` (sin distinguir mayúsculas, porque es un GUID). Si falta el claim o no hay tenant configurado, nadie entra. Las cuentas invitadas del tenant tampoco entran (auditoría S-17).
 2. **Usuario por correo.** Se busca en `users`, también entre los borrados. Si no existe, se crea sin rol con `User::withTrashed()->restoreOrCreate()`, con el nombre y el object id de Microsoft. Si existe, se le guarda el object id la primera vez y se actualiza el nombre si cambió en Microsoft.
 3. **Asesor por correo.** Se vinculan los asesores activos, sin usuario, cuyo `email` es el del usuario. Un asesor inactivo o ya vinculado a otra persona no cambia. Solo se vincula si el dominio del correo es exactamente uno de `config('core.auth.company_domains')` (`segurex.com` y `derivadoscol.com`, sin subdominios): quien pueda cambiar `OSLP.Email` en SAP no puede darle los clientes de un asesor a una cuenta de otro dominio (auditoría S-17). Una cuenta de otro dominio sigue entrando, sin rol.
-4. **Rol por asesor.** Si el usuario no tiene rol y **este ingreso** le vinculó al menos un asesor, recibe el rol `asesor` y las empresas de esos asesores en `company_user`, sin duplicar. Cuando la transacción termina, `Infrastructure\Auth\SendAdvisorRoleNotice` (en la cola, un solo intento) avisa por correo a `CORE_AUDIT_ALERT_RECIPIENTS` quién recibió el rol, cuándo, de qué empresas y por cuáles asesores de SAP, con el enlace a su página en Equipo, para que una persona confirme cada asignación. Sale desde el buzón de Segurex (categoría `alerta`). Sin destinatarios, sin `MailSender` o si Graph no lo acepta, queda solo en el log y el rol se mantiene. Los asesores vinculados antes no devuelven un rol: si TI le quitó todos los roles para revocar el acceso, sigue sin rol. Un usuario que ya tiene rol nunca cambia de rol ni de empresas. Los demás roles los asigna TI desde la pantalla de equipo.
+4. **Rol por asesor.** Si el usuario no tiene rol y **este ingreso** le vinculó al menos un asesor, recibe el rol `asesor` y las empresas de esos asesores que tienen portal de asesores (función `advisor_portal`) en `company_user`, sin duplicar. El asesor de una empresa sin portal (SDC) queda vinculado, pero no le da rol ni empresa: si es el único, el usuario queda sin rol. Cuando la transacción termina, `Infrastructure\Auth\SendAdvisorRoleNotice` (en la cola, un solo intento) avisa por correo a `CORE_AUDIT_ALERT_RECIPIENTS` quién recibió el rol, cuándo, de qué empresas y por cuáles asesores de SAP, con el enlace a su página en Equipo, para que una persona confirme cada asignación. Sale desde el buzón de Segurex (categoría `alerta`). Sin destinatarios, sin `MailSender` o si Graph no lo acepta, queda solo en el log y el rol se mantiene. Los asesores vinculados antes no devuelven un rol: si TI le quitó todos los roles para revocar el acceso, sigue sin rol. Un usuario que ya tiene rol nunca cambia de rol ni de empresas. Los demás roles los asigna TI desde la pantalla de equipo.
+   - **Si una empresa enciende el portal después.** Si SDC enciende algún día `advisor_portal`, los usuarios cuyos asesores de SDC ya estaban vinculados no reciben nada al volver a entrar: este paso solo mira los asesores que vincula el ingreso, y un usuario con rol no cambia de empresas. TI tiene que darles a mano, en Equipo, el rol `asesor` y la empresa SDC.
 
 Un usuario sin rol termina en `/sin-acceso`. El que tiene rol llega a la página que pidió antes de ingresar o a `/`.
 

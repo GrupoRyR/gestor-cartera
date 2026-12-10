@@ -2,6 +2,8 @@
 
 use App\Modules\Core\Contracts\Data\Notice;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Infrastructure\Notices\EloquentAvisoService;
 use App\Support\Formatting\Money;
@@ -10,6 +12,7 @@ use Tests\Modules\Asesores\Support\AdvisorWorld;
 use Tests\Modules\Asesores\Support\Page;
 use Tests\Modules\Cartera\Support\CarteraUsers;
 use Tests\Modules\Core\Support\CommitmentRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 
 /*
  * The advisor records that the client paid only part of a commitment
@@ -253,6 +256,13 @@ describe('the link of the balance notice', function () {
         expect($avisos->link(asesoresRemainingNotice($this->agro->id, company: 'SDC')))->toBeNull()
             ->and($avisos->link(asesoresRemainingNotice($this->agro->id, subjectType: 'commitment')))->toBeNull()
             ->and($avisos->link(asesoresRemainingNotice($this->agro->id, withSubject: false)))->toBeNull();
+    });
+
+    it('passes where the company has the portal but advisors do not write commitments', function () {
+        CompanyFeatures::turn(CompanyCode::SGX, CompanyFeature::AdvisorWritesCommitments, false);
+        $this->actingAs($this->world->ana);
+
+        expect(app(EloquentAvisoService::class)->link(asesoresRemainingNotice($this->agro->id)))->toBeNull();
     });
 
     it('leaves the portfolio team on the Cartera client file', function () {

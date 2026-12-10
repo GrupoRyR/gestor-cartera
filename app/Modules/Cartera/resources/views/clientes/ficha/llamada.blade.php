@@ -3,6 +3,7 @@
 @use('App\Modules\Cartera\Domain\Calls\CallChannel')
 @use('App\Modules\Cartera\Domain\Calls\CallOutcome')
 @use('App\Modules\Cartera\Domain\Commitments\CommitmentWriting')
+@inject('companies', 'App\Modules\Core\Contracts\CurrentCompany')
 @use('App\Support\Formatting\DateFormat')
 @use('App\Support\Formatting\Money')
 @use('App\View\Components\Support\FieldStyle')
@@ -40,7 +41,7 @@
     }
 
     $agreements = CallAgreement::options();
-    $offersCommitment = CommitmentWriting::byCollector($client->company) && auth()->user()?->can('cartera.commitments.write');
+    $offersCommitment = CommitmentWriting::byCollector($companies->of($client->company)) && auth()->user()?->can('cartera.commitments.write');
 
     if (! $offersCommitment) {
         unset($agreements[CallAgreement::PaymentCommitment->value]);

@@ -13,6 +13,7 @@ use App\Modules\Core\Infrastructure\Activity\DatabaseGestionLogger;
 use App\Modules\Core\Infrastructure\Persistence\ActivityRecord;
 use Tests\Modules\Core\Support\ActivityRecords;
 use Tests\Modules\Core\Support\CarteraRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\TeamUsers;
 
@@ -21,6 +22,9 @@ use Tests\Modules\Core\Support\TeamUsers;
  * belongs to nobody. She works in SGX until a test switches her company.
  */
 beforeEach(function () {
+    // SDC with the advisor portal, so Ana works in both companies.
+    CompanyFeatures::openSdcAdvisorPortal();
+
     $this->ana = CoreUsers::create(Role::SalesAdvisor, CompanyCode::SGX, CompanyCode::SDC);
     $this->ana->update(['name' => 'Ana Gómez', 'email' => 'ana.gomez@segurex.com']);
 

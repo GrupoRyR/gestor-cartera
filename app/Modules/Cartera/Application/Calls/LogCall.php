@@ -9,6 +9,7 @@ use App\Modules\Cartera\Domain\Commitments\CommitmentWriting;
 use App\Modules\Cartera\Infrastructure\Persistence\CallRecord;
 use App\Modules\Core\Contracts\AvisoService;
 use App\Modules\Core\Contracts\CarteraRepository;
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientDetail;
 use App\Modules\Core\Contracts\Data\Invoice;
 use App\Modules\Core\Contracts\Data\NewActivity;
@@ -99,7 +100,8 @@ final readonly class LogCall
 
     private function writesCommitments(ClientDetail $client, User $user): bool
     {
-        return CommitmentWriting::byCollector($client->summary->company) && $user->can('cartera.commitments.write');
+        return CommitmentWriting::byCollector($this->container->make(CurrentCompany::class)->of($client->summary->company))
+            && $user->can('cartera.commitments.write');
     }
 
     /**
