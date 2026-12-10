@@ -94,6 +94,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # app.css imports the ryr/ui Tailwind bridge from vendor/, so the package must be installed.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, bcmath, pdo_sqlite, zip, gd
+          coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22

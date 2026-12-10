@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4bdabb0b1a7a4700433c8cf94a34c782",
+    "content-hash": "7021db735db923c8cfd9cd4d44e1fc04",
     "packages": [
         {
             "name": "barryvdh/laravel-dompdf",
@@ -4069,6 +4069,67 @@
                 "source": "https://github.com/ramsey/uuid/tree/4.9.4"
             },
             "time": "2026-09-16T11:39:30+00:00"
+        },
+        {
+            "name": "ryr/ui",
+            "version": "v2.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/GrupoRyR/ryr-ui.git",
+                "reference": "51bc1d9dccdfcec23ae41e79e3005a8348fd75a5"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/GrupoRyR/ryr-ui/zipball/51bc1d9dccdfcec23ae41e79e3005a8348fd75a5",
+                "reference": "51bc1d9dccdfcec23ae41e79e3005a8348fd75a5",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "illuminate/routing": "^13.0",
+                "illuminate/support": "^13.0",
+                "illuminate/view": "^13.0",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^11.0",
+                "phpunit/phpunit": "^12.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Ryr\\Ui\\RyrUiServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Ryr\\Ui\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Ryr\\Ui\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit"
+                ],
+                "kitchen-sink": [
+                    "php tests/browser/render.php"
+                ]
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Shared UI package (Blade components, CSS, JS) for Grupo RYR Laravel apps: Segurex and SDC brands.",
+            "support": {
+                "source": "https://github.com/GrupoRyR/ryr-ui/tree/v2.1.0",
+                "issues": "https://github.com/GrupoRyR/ryr-ui/issues"
+            },
+            "time": "2026-12-10T13:17:14+00:00"
         },
         {
             "name": "sabberworm/php-css-parser",

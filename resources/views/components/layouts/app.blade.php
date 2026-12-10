@@ -11,6 +11,9 @@
     the active company, the company switcher and the account menu (skill
     frontend-marca-sgx-sydc-v2); sidebar on desktop (a drawer below 1024
     px); bottom bar on phones with the items a module marks mobile: true.
+    The ryr/ui package (marca-ryr 2.0) gets its stylesheet and script, and
+    <html> its brand (segurex, derivados or neutral for the group view) and
+    version; without data-theme it follows the system theme, like the app.
 
     Extra attributes go to <body>.
 --}}
@@ -86,9 +89,10 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="es" data-brand="{{ $brand }}">
+<html lang="es" @ryrHtmlAttributes($brand)>
 <head>
     @include('components.layouts.partials.head', ['title' => $title, 'palette' => $palette, 'brand' => $brand])
+    @ryrStyles
 </head>
 <body {{ $attributes->class('min-h-dvh bg-ground font-sans text-brand-text antialiased') }}>
     <div
@@ -297,5 +301,6 @@
             </nav>
         @endif
     </div>
+    @ryrScripts
 </body>
 </html>

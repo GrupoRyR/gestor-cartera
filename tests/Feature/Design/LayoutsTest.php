@@ -81,21 +81,21 @@ function assertPalette(string $html, BrandPalette $palette): void
 }
 
 describe('brand icons', function () {
-    it('links the favicon and home-screen icon of the active company', function (?CompanyCode $company, string $brand) {
+    it('links the favicon and home-screen icon of the active company', function (?CompanyCode $company, string $brand, string $icons) {
         $this->app->instance(CurrentCompany::class, new FakeCurrentCompany($company));
         $this->actingAs(User::factory()->make());
 
         $html = Html::parse((string) $this->blade('<x-layouts.app>Contenido</x-layouts.app>'));
 
         expect($html->one('//html')->getAttribute('data-brand'))->toBe($brand)
-            ->and($html->one('//link[@rel="icon"]')->getAttribute('href'))->toBe(asset("icons/{$brand}/favicon.svg"))
-            ->and($html->one('//link[@rel="apple-touch-icon"]')->getAttribute('href'))->toBe(asset("icons/{$brand}/apple-touch-icon.png"))
-            ->and(public_path("icons/{$brand}/favicon.svg"))->toBeFile()
-            ->and(public_path("icons/{$brand}/apple-touch-icon.png"))->toBeFile();
+            ->and($html->one('//link[@rel="icon"]')->getAttribute('href'))->toBe(asset("icons/{$icons}/favicon.svg"))
+            ->and($html->one('//link[@rel="apple-touch-icon"]')->getAttribute('href'))->toBe(asset("icons/{$icons}/apple-touch-icon.png"))
+            ->and(public_path("icons/{$icons}/favicon.svg"))->toBeFile()
+            ->and(public_path("icons/{$icons}/apple-touch-icon.png"))->toBeFile();
     })->with([
-        'Segurex' => [CompanyCode::SGX, 'sgx'],
-        'Derivados' => [CompanyCode::SDC, 'sdc'],
-        'group view' => [null, 'neutral'],
+        'Segurex' => [CompanyCode::SGX, 'segurex', 'sgx'],
+        'Derivados' => [CompanyCode::SDC, 'derivados', 'sdc'],
+        'group view' => [null, 'neutral', 'neutral'],
     ]);
 
     it('gives guests the neutral icons', function () {

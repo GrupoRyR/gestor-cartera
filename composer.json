@@ -4,6 +4,12 @@
     "type": "project",
     "description": "Receivables management platform for Segurex Latam (SGX) and Soluciones y Derivados (SDC).",
     "license": "proprietary",
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/GrupoRyR/ryr-ui"
+        }
+    ],
     "require": {
         "php": "^8.3",
         "barryvdh/laravel-dompdf": "^3.1",
@@ -11,6 +17,7 @@
         "laravel/socialite": "^5.31",
         "laravel/tinker": "^3.0",
         "openspout/openspout": "^5.3",
+        "ryr/ui": "^2.1",
         "socialiteproviders/microsoft": "^4.10",
         "spatie/laravel-permission": "^8.3"
     },
