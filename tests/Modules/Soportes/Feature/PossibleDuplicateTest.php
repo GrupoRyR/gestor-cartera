@@ -110,6 +110,12 @@ describe('marking on upload', function () {
             ->and($otherData->fresh()->possible_duplicate_of)->toBeNull()
             ->and($sameData->fresh()->possible_duplicate_of)->toBe($legacy->id);
     });
+    it('matches the payment date whatever time of day the new receipt carries', function () {
+        $first = duplicateUpload(file: 'a');
+        $second = duplicateUpload(paidAt: '2026-11-18 15:30:00', file: 'b');
+
+        expect($second->fresh()->possible_duplicate_of)->toBe($first->id);
+    });
 });
 
 describe('the mark on screen', function () {

@@ -15,7 +15,6 @@ use App\Modules\Soportes\Domain\ReceiptStatus;
 use App\Modules\Soportes\Infrastructure\Files\ReceiptStorage;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -186,14 +185,7 @@ final readonly class UploadReceipt
     private function possibleDuplicateOf(NewReceipt $input, ClientSummary $client, array $hashes): ?int
     {
         $id = Receipt::query()
-            ->where('company', $client->company->value)
-            ->where('status', '!=', ReceiptStatus::Rejected->value)
-            ->where(fn (Builder $match) => $match
-                ->whereHas('files', fn (Builder $files) => $files->whereIn('sha256', $hashes))
-                ->orWhere(fn (Builder $same) => $same
-                    ->where('client_id', $client->id)
-                    ->where('amount', $input->amount)
-                    ->whereDate('paid_at', $input->paidAt->format('Y-m-d'))))
+            ->matching($client->company, $client->id, $input->amount, $input->paidAt, $hashes)
             ->min('id');
 
         return $id === null ? null : (int) $id;
