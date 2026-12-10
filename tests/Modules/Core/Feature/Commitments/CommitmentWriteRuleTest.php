@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Modules\Core\Support\CarteraRecords;
 use Tests\Modules\Core\Support\CommitmentRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 
 /*
@@ -29,6 +30,10 @@ use Tests\Modules\Core\Support\CoreUsers;
  * (Carlos); Granos Giraldo, an overdue SDC client of advisor 12 (Hernán).
  */
 beforeEach(function () {
+    // SDC with the advisor portal, so its advisor sees the client and the
+    // write rule itself refuses him (advisor_writes_commitments is off).
+    CompanyFeatures::openSdcAdvisorPortal();
+
     $this->travelTo(CarteraRecords::at('2026-10-15 09:30:00'));
     $this->people = CommitmentRecords::people();
     $this->agro = CarteraRecords::client('Agro Arango', ['advisor_code' => 12, 'status' => ClientStatus::Overdue]);

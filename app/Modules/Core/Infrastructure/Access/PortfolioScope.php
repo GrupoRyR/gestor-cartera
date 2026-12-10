@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
@@ -23,6 +24,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * - asesor: the clients of the advisors linked to them (advisors.user_id);
  * - gerente_comercial: the clients of the advisors in their team
  *   (advisor_team) and of the advisors linked to them;
+ * - asesor and gerente_comercial only in companies with the advisor portal
+ *   (CompanyFeature::AdvisorPortal; SDC has none);
  * - several roles add up; tesoreria, users without a role and users without
  *   companies (guests, inactive and deleted users) see nothing.
  *
@@ -84,10 +87,11 @@ final readonly class PortfolioScope
             return self::nothing();
         }
 
-        $companies = array_values(array_filter(
-            self::codes($requested === [] ? $current->scope() : $current->available()),
-            fn (CompanyCode $code): bool => $requested === [] || in_array($code, $requested, true),
+        $visible = array_values(array_filter(
+            $requested === [] ? $current->scope() : $current->available(),
+            fn (Company $company): bool => $requested === [] || in_array($company->code, $requested, true),
         ));
+        $companies = self::codes($visible);
 
         if ($companies === []) {
             return self::nothing();
@@ -104,6 +108,17 @@ final readonly class PortfolioScope
         $team = in_array(Role::SalesManager->value, $roles, true);
 
         if (! $team && ! in_array(Role::SalesAdvisor->value, $roles, true)) {
+            return self::nothing();
+        }
+
+        // Advisors and sales managers see their clients only where the
+        // company has the advisor portal.
+        $companies = self::codes(array_values(array_filter(
+            $visible,
+            fn (Company $company): bool => $company->has(CompanyFeature::AdvisorPortal),
+        )));
+
+        if ($companies === []) {
             return self::nothing();
         }
 

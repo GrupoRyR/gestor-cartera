@@ -12,6 +12,7 @@ use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use App\Modules\Core\Infrastructure\Persistence\PortfolioLoadRecord;
 use Tests\Modules\Core\Support\CarteraRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\TeamUsers;
 
@@ -69,6 +70,11 @@ final class AdvisorWorld
     {
         (new CorePermissionSeeder)->run();
         (new AsesoresPermissionSeeder)->run();
+
+        // SDC opens the advisor portal here, so Gloria's team spans both
+        // companies; its commitments stay with the portfolio team. Tests of
+        // the default (no portal in SDC) close it again.
+        CompanyFeatures::openSdcAdvisorPortal();
 
         $world = new self;
         $world->people();

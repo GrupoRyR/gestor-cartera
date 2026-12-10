@@ -13,6 +13,7 @@ use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Tests\Fakes\FakeMailSender;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\FakeIdentityProvider;
 
@@ -48,6 +49,8 @@ function advisorNoticeText(OutgoingMail $mail): string
 }
 
 it('mails who became advisor, of which companies and through which SAP advisors', function () {
+    // SDC with the advisor portal, so the advisor gets both companies.
+    CompanyFeatures::openSdcAdvisorPortal();
     AdvisorRecord::factory()->create(['company' => CompanyCode::SGX, 'code' => 12, 'email' => 'ana.gomez@segurex.com']);
     AdvisorRecord::factory()->create(['company' => CompanyCode::SDC, 'code' => 5, 'email' => 'ana.gomez@segurex.com']);
 
