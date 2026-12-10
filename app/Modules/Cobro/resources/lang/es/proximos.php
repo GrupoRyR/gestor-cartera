@@ -4,7 +4,7 @@
 return [
 
     'titulo' => 'Próximos envíos',
-    'descripcion' => 'El cobro semanal de los próximos 14 días. Puedes cancelar el envío de un día antes de que empiece y reanudarlo hasta esa hora.',
+    'descripcion' => 'El cobro semanal de los próximos 14 días. Puedes cancelar el envío de un día, y reanudarlo, hasta :minutos minutos antes de su hora.',
     'tabla' => 'Próximos envíos del cobro semanal',
     'vacio' => 'No hay envíos del cobro semanal en los próximos 14 días.',
     'columnas' => [
@@ -31,6 +31,10 @@ return [
         'confirmar' => 'Cancelar envío',
     ],
     'reanudar' => 'Reanudar',
+    'cerrado' => [
+        'cancelar' => 'Ya no se puede cancelar: faltan menos de :minutos minutos.',
+        'reanudar' => 'Ya no se puede reanudar: faltan menos de :minutos minutos.',
+    ],
     'mensajes' => [
         'cancelado' => 'Cancelaste el cobro semanal de :empresa del :fecha.',
         'reanudado' => 'Reanudaste el cobro semanal de :empresa del :fecha.',
@@ -41,6 +45,7 @@ return [
         'sin_motivo' => 'Escribe por qué cancelas el envío.',
         'empezo' => 'Ese envío ya empezó; no se puede cancelar.',
         'paso' => 'La hora de ese envío ya pasó.',
+        'cierra' => 'Ya no se puede cancelar ni reanudar: faltan menos de :minutos minutos para el envío.',
         'ya_cancelado' => 'Ese envío ya está cancelado.',
         'no_cancelado' => 'Ese envío no está cancelado.',
     ],

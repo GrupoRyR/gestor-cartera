@@ -92,6 +92,21 @@ it('refuses to cancel a slot whose time passed', function () {
         ->toThrow(CannotChangeSlot::class, 'La hora de ese envío ya pasó.');
 });
 
+it('closes cancel and resume 2 minutes before the send, so the scheduler never races them', function () {
+    $this->travelTo($this->slot->subSeconds(121));
+    $this->cancellations->cancel(CompanyCode::SGX, $this->slot, 'Festivo interno', userId: null);
+    $this->cancellations->resume(CompanyCode::SGX, $this->slot);
+    $this->cancellations->cancel(CompanyCode::SGX, $this->slot, 'Festivo interno', userId: null);
+
+    $this->travelTo($this->slot->subSeconds(90));
+
+    expect(fn () => $this->cancellations->resume(CompanyCode::SGX, $this->slot))
+        ->toThrow(CannotChangeSlot::class, 'Ya no se puede cancelar ni reanudar: faltan menos de 2 minutos para el envío.')
+        ->and(fn () => $this->cancellations->cancel(CompanyCode::SDC, $this->slot, 'Festivo interno', userId: null))
+        ->toThrow(CannotChangeSlot::class, 'Ya no se puede cancelar ni reanudar: faltan menos de 2 minutos para el envío.')
+        ->and(SlotCancellation::query()->pluck('company')->all())->toBe([CompanyCode::SGX]);
+});
+
 it('refuses to cancel without a reason', function () {
     expect(fn () => $this->cancellations->cancel(CompanyCode::SGX, $this->slot, '   ', userId: null))
         ->toThrow(CannotChangeSlot::class, 'Escribe por qué cancelas el envío.');

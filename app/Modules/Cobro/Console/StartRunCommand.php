@@ -50,7 +50,7 @@ abstract class StartRunCommand extends Command
         return $definition->cutoffFor($company, $slot);
     }
 
-    public function handle(RunPlanner $planner): int
+    public function handle(RunPlanner $planner, SlotCancellations $cancellations): int
     {
         $definition = $this->definition();
         $kind = $definition->kind();
@@ -68,7 +68,6 @@ abstract class StartRunCommand extends Command
         }
 
         $now = CarbonImmutable::now();
-        $cancellations = app(SlotCancellations::class);
 
         foreach ($companies as $company) {
             $slot = $this->slot($company, $now);

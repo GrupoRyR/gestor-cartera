@@ -1,3 +1,4 @@
+@use('App\Modules\Cobro\Infrastructure\Runs\SlotCancellations')
 @use('App\Modules\Cobro\Providers\CobroServiceProvider')
 @use('App\Support\Formatting\DateFormat')
 
@@ -8,7 +9,8 @@
     $isGroup: shows each send's company. A cancelled send shows who
     cancelled it, when and why. With cobro.runs.cancel each send
     has «Cancelar envío» (a dialog that asks for the reason) or, once
-    cancelled, «Reanudar». After a failed cancel the same dialog opens again
+    cancelled, «Reanudar», until 2 minutes before it ($send['open']); then
+    a line says it can no longer change. After a failed cancel the same dialog opens again
     with the error.
 --}}
 @php
@@ -21,7 +23,7 @@
     ];
 @endphp
 
-<x-ui.card :title="__('cobro::proximos.titulo')" :description="__('cobro::proximos.descripcion')">
+<x-ui.card :title="__('cobro::proximos.titulo')" :description="__('cobro::proximos.descripcion', ['minutos' => SlotCancellations::CLOSES_MINUTES_BEFORE])">
     {{-- A send that left the list while the page was open (it started, or its hour passed). --}}
     @error('fecha')
         <x-ui.alert tone="danger" class="mb-4">{{ $message }}</x-ui.alert>
@@ -57,7 +59,9 @@
                     </td>
                     <td data-align="end">
                         @can('cobro.runs.cancel')
-                            @if ($cancellation === null)
+                            @if (! $send['open'])
+                                <span class="text-sm text-fg-muted">{{ __($cancellation === null ? 'cobro::proximos.cerrado.cancelar' : 'cobro::proximos.cerrado.reanudar', ['minutos' => SlotCancellations::CLOSES_MINUTES_BEFORE]) }}</span>
+                            @elseif ($cancellation === null)
                                 <x-ui.button variant="ghost" icon="close" data-modal-open="{{ $modal }}">{{ __('cobro::proximos.cancelar.boton') }}<span data-visually-hidden> {{ __('cobro::proximos.cancelar.de', $names) }}</span></x-ui.button>
                             @else
                                 <form method="POST" action="{{ route('cobro.lotes.proximos.resume') }}">
@@ -75,7 +79,7 @@
 
         @can('cobro.runs.cancel')
             @foreach ($sends as $send)
-                @continue($send['cancellation'] !== null)
+                @continue($send['cancellation'] !== null || ! $send['open'])
                 @php
                     $local = $send['slot']->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m-d H:i');
                     $modal = 'cancelar-envio-'.$send['company']->value.'-'.$send['slot']->format('YmdHi');

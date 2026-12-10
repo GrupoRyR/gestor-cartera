@@ -161,6 +161,37 @@ it('drops a send that already started, and refuses to cancel it from an old page
         ->assertSeeText('Ese envío no está entre los próximos 14 días de tus empresas.');
 });
 
+it('stops offering cancel and resume 2 minutes before the send', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 16:57:59', 'America/Bogota'));
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Cierre de inventario'])
+        ->assertSessionHas('status');
+
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 16:58:30', 'America/Bogota'));
+
+    expect(cobroLotesText())->toContain('Ya no se puede reanudar: faltan menos de 2 minutos.')
+        ->not->toContain('Reanudar de Segurex Latam del 23/10/2026 17:00');
+
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/reanudar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00'])
+        ->assertSessionHas('error', 'Ya no se puede cancelar ni reanudar: faltan menos de 2 minutos para el envío.');
+
+    expect(SlotCancellation::query()->exists())->toBeTrue();
+});
+
+it('says a send can no longer be cancelled in its last 2 minutes', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 16:58:30', 'America/Bogota'));
+
+    expect(cobroLotesText())->toContain('Ya no se puede cancelar: faltan menos de 2 minutos.')
+        ->not->toContain('Cancelar envío de Segurex Latam del 23/10/2026 17:00');
+
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Tarde'])
+        ->assertSessionHas('error', 'Ya no se puede cancelar ni reanudar: faltan menos de 2 minutos para el envío.');
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+});
+
 it('says why a send can no longer be cancelled when someone else cancelled it first', function () {
     app(SlotCancellations::class)->cancel(CompanyCode::SGX, CarbonImmutable::parse('2026-10-23 17:00', 'America/Bogota'), 'Cierre de inventario', null);
 
