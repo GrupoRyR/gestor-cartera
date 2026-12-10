@@ -18,6 +18,12 @@ final class GraphRequestFailed extends RuntimeException
      */
     public const string NOT_CONFIGURED = 'not_configured';
 
+    /**
+     * How the message of notConfigured() starts, so a stored copy of it
+     * (cobro_mailbox_cursors.last_error) can be recognized.
+     */
+    public const string NOT_CONFIGURED_MESSAGE = 'Microsoft Graph is not configured for ';
+
     public function __construct(
         string $message,
         public readonly ?int $status = null,
@@ -39,8 +45,8 @@ final class GraphRequestFailed extends RuntimeException
 
         return new self(
             $usesDefault
-                ? "Microsoft Graph is not configured for {$code}: set GRAPH_TENANT_ID, GRAPH_CLIENT_ID and GRAPH_CLIENT_SECRET, or {$own}."
-                : "Microsoft Graph is not configured for {$code}: set {$own}.",
+                ? self::NOT_CONFIGURED_MESSAGE."{$code}: set GRAPH_TENANT_ID, GRAPH_CLIENT_ID and GRAPH_CLIENT_SECRET, or {$own}."
+                : self::NOT_CONFIGURED_MESSAGE."{$code}: set {$own}.",
             graphCode: self::NOT_CONFIGURED,
         );
     }

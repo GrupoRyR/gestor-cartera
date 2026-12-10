@@ -1,11 +1,14 @@
 <?php
 
 use App\Modules\Cobro\Database\Seeders\CobroPermissionSeeder;
+use App\Modules\Cobro\Infrastructure\Graph\GraphRequestFailed;
 use App\Modules\Cobro\Infrastructure\Persistence\MailboxCursor;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use Carbon\CarbonImmutable;
 use Tests\Fakes\ContractFakes;
 use Tests\Modules\Cobro\Support\CobroUsers;
+use Tests\Modules\Cobro\Support\GraphFake;
 use Tests\Modules\Cobro\Support\VisibleText;
 
 /*
@@ -94,4 +97,34 @@ it('shows nothing when no inbox is configured', function () {
     config(['cobro.mailboxes.SGX' => '', 'cobro.mailboxes.SDC' => '']);
 
     $this->actingAs($this->analyst)->get('/cobro/lotes')->assertOk()->assertDontSee('data-mailbox-health', false);
+});
+
+it('keeps the text of a Graph error out of the stored error and the page', function () {
+    GraphFake::install()->on('GET', 'users/segurex.info@segurex.com/mailFolders/inbox/messages/delta', GraphFake::fixture('error-access-denied.json'), 403);
+    config(['cobro.mailboxes.SDC' => '']);
+
+    $this->artisan('cobro:sincronizar-buzones');
+
+    $error = (string) MailboxCursor::query()->where('mailbox', 'segurex.info@segurex.com')->value('last_error');
+    $html = (string) $this->actingAs($this->analyst)->get('/cobro/lotes')->assertOk()->getContent();
+
+    expect($error)->toContain('HTTP 403 (ErrorAccessDenied)')
+        ->not->toContain('Access is denied')
+        ->and(cobroMailboxHealth($html))->toContain('HTTP 403 (ErrorAccessDenied)')
+        ->and($html)->not->toContain('Access is denied')
+        ->not->toContain('5d3e8f8a-3c4b-4b8e-9f7e-2a1c0d9b7e61');
+});
+
+it('says in Spanish that Graph is not configured, without the variable names', function () {
+    MailboxCursor::query()->create([
+        'mailbox' => 'cartera@segurex-prueba.example',
+        'last_error' => GraphRequestFailed::notConfigured(CompanyCode::SGX)->getMessage(),
+    ]);
+
+    $html = (string) $this->actingAs($this->analyst)->get('/cobro/lotes')->assertOk()->getContent();
+
+    expect(cobroMailboxHealth($html))->toContain('No se pudo leer el buzón de Segurex Latam (cartera@segurex-prueba.example).')
+        ->toContain('La conexión con Microsoft 365 no está configurada para esta empresa. Pide que revisen la configuración del servidor.')
+        ->and($html)->not->toContain('GRAPH_')
+        ->not->toContain('is not configured');
 });
