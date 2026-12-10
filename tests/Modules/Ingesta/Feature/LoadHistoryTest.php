@@ -166,7 +166,7 @@ it('summarizes the current cartera of each alert company', function () {
     $this->actingAs(ingestaAnalyst())->get('/ingesta')
         ->assertOk()
         ->assertSeeTextInOrder(['Cartera vigente de Segurex Latam', '15/10/2026', 'Carga manual', "$\u{a0}2.500.000", "$\u{a0}750.000"])
-        ->assertDontSeeText('Cartera vigente de Soluciones y Derivados');
+        ->assertSeeTextInOrder(['Cartera vigente de Soluciones y Derivados', "$\u{a0}9.999"]);
 });
 
 it('says when an alert company has no accepted cartera yet', function () {
@@ -187,7 +187,7 @@ it('warns once the deadline passes without the robot cartera of today', function
 
     $warns
         ? $response->assertSeeText('Falta la cartera de hoy de Segurex Latam')->assertSee('data-tone="warning"', false)
-        : $response->assertDontSeeText('Falta la cartera de hoy');
+        : $response->assertDontSeeText('Falta la cartera de hoy de Segurex Latam');
 })->with([
     'before the deadline' => ['06:59:59', [], false],
     'at the deadline' => ['07:00:00', [], true],
@@ -213,8 +213,8 @@ it('follows the configured deadline and companies', function () {
         ->assertSeeText('Cartera vigente de Soluciones y Derivados');
 });
 
-it('ships SGX as the only watched company', function () {
-    expect(config('ingesta.watch_companies'))->toBe(['SGX']);
+it('ships SGX and SDC as watched companies, since the robot loads both', function () {
+    expect(config('ingesta.watch_companies'))->toBe(['SGX', 'SDC']);
 });
 
 it('shows the details and totals of an accepted cartera load', function () {

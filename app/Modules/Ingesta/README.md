@@ -169,7 +169,7 @@ Escuchan `BatchAccepted`, que se despacha una vez por carga aceptada y después 
 
 `GET /ingesta/cargas/{id}` (`ingesta.cargas.show`): los datos de una carga; si se rechazó, el resumen y los mensajes por campo (las filas se numeran desde 0, como en los mensajes); si es una cartera aceptada, el saldo total y el vencido. Un id que no existe, o una carga de una empresa que el usuario no ve, responde 404.
 
-`ingesta.watch_companies` trae solo `SGX` (la misma lista del vigilante de cargas): el robot lee únicamente el esquema SEGUREX de HANA; SDC carga su cartera con el Excel manual hasta que se configure su esquema de SAP.
+`ingesta.watch_companies` trae `SGX` y `SDC` (la misma lista del vigilante de cargas): el robot carga la cartera de las dos empresas (SDC desde el 10/12/2026), y el Excel manual queda como respaldo de cualquiera.
 
 ## Carga manual de cartera
 
@@ -200,7 +200,7 @@ Respaldo del robot, solo para el lote `cartera`. Desde el historial, «Carga man
 
 ## Vigilante de cargas
 
-`php artisan ingesta:vigilar-carga {hora}` (`Console/WatchLoadCommand`, `Application/Watch/WatchLoadSlot`) revisa una hora programada de carga. Por cada empresa de `ingesta.watch_companies` (por defecto solo `SGX`: SDC carga su cartera por Excel), si **desde esa hora** no llegó una carga de cartera aceptada de **cualquier origen** (robot, carga manual y después el lector de Bases SAP) **ni** un reporte de falla con `final: true` de esa misma hora (ese ya tiene su propia alerta), avisa. Un lote repetido de una carga ya aceptada, recibido desde esa hora, cuenta como llegada (`last_seen_at`): el robot manda el mismo lote cuando SAP no cambió, y eso prueba que la carga funciona. El aviso va así:
+`php artisan ingesta:vigilar-carga {hora}` (`Console/WatchLoadCommand`, `Application/Watch/WatchLoadSlot`) revisa una hora programada de carga. Por cada empresa de `ingesta.watch_companies` (por defecto `SGX` y `SDC`), si **desde esa hora** no llegó una carga de cartera aceptada de **cualquier origen** (robot, carga manual y después el lector de Bases SAP) **ni** un reporte de falla con `final: true` de esa misma hora (ese ya tiene su propia alerta), avisa. Un lote repetido de una carga ya aceptada, recibido desde esa hora, cuenta como llegada (`last_seen_at`): el robot manda el mismo lote cuando SAP no cambió, y eso prueba que la carga funciona. El aviso va así:
 
 - **Campana:** el aviso `ingesta.carga` «No llegó la carga de {lote} de {empresa} de las {HH:MM}», con la misma llave `ingesta.carga:{empresa}:{lote}`, así que la siguiente carga aceptada lo resuelve. Usa el mismo reclamo `campana` que la alerta de carga fallida: **una campana por hora programada**, sea cual sea el motivo.
 - **Correo:** a `ingesta.alert_recipients`, desde el buzón de Segurex, categoría `alerta`, asunto «Alerta: no llegó la carga de {lote} de {empresa} de las {HH:MM} del {DD/MM/AAAA}», con el enlace al historial filtrado. Lo reclama con el tipo `no_llego` en la misma transacción del envío: si Graph lo rechaza (`MailNotSent`), el reclamo se deshace y el comando termina con falla, así que la siguiente corrida todavía puede enviarlo. Sin destinatarios solo deja una advertencia; sin `MailSender`, un error y termina con falla.

@@ -19,6 +19,9 @@ use Tests\Modules\Ingesta\Support\IngestaLoads;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-15 07:00:00', 'America/Bogota'));
     config(['ingesta.alert_recipients' => ['ti@segurex.com', 'cartera@segurex.com']]);
+    // One company per case; the cases about SDC list both. The shipped list
+    // (SGX and SDC) is pinned in LoadHistoryTest.
+    config(['ingesta.watch_companies' => ['SGX']]);
     $this->app->instance(MailSender::class, $this->mail = new FakeMailSender);
 });
 

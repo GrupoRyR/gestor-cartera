@@ -31,6 +31,9 @@ beforeEach(function () {
     // Wednesday, 30 minutes after the 05:00 slot.
     $this->travelTo(CarbonImmutable::parse('2026-11-25 05:30:00', 'America/Bogota'));
     config(['ingesta.alert_recipients' => ['ti@segurex.com', 'cartera@segurex.com']]);
+    // One company per case; the cases about SDC list both. The shipped list
+    // (SGX and SDC) is pinned in LoadHistoryTest.
+    config(['ingesta.watch_companies' => ['SGX']]);
     $this->fakes = ContractFakes::install($this->app);
     $this->admin = IngestaUsers::create(Role::Admin);
 });
@@ -239,7 +242,7 @@ it('still mails but rings no second bell when the slot is already in the bell', 
     $this->fakes->mail->assertSent(times: 1);
 });
 
-it('watches only SGX by default, and every configured company', function () {
+it('watches only the configured companies, SDC included', function () {
     $this->artisan('ingesta:vigilar-carga', ['hora' => '05:00'])
         ->doesntExpectOutputToContain('Soluciones y Derivados')
         ->assertSuccessful();
