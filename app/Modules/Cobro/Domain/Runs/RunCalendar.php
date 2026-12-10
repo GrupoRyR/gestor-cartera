@@ -67,6 +67,16 @@ final class RunCalendar
     }
 
     /**
+     * $day at $time ("HH:MM").
+     */
+    public static function at(CarbonImmutable $day, string $time): CarbonImmutable
+    {
+        [$hour, $minute] = self::time($time);
+
+        return $day->setTime($hour, $minute);
+    }
+
+    /**
      * @return array{int, int}
      */
     private static function time(string $time): array

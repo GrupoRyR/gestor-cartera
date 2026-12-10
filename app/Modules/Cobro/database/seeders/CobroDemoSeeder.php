@@ -5,11 +5,13 @@ namespace App\Modules\Cobro\Database\Seeders;
 use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Domain\Runs\RunStatus;
+use App\Modules\Cobro\Domain\Runs\WeeklySchedule;
 use App\Modules\Cobro\Infrastructure\Persistence\Exclusion;
 use App\Modules\Cobro\Infrastructure\Persistence\InboundMessage;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
 use App\Modules\Cobro\Infrastructure\Persistence\SentMessage;
+use App\Modules\Cobro\Infrastructure\Runs\WeeklyCollection;
 use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\Data\ClientQuery;
 use App\Modules\Core\Contracts\Data\ClientSummary;
@@ -66,7 +68,7 @@ final class CobroDemoSeeder extends Seeder
             $this->exclude($company, $clients, $today);
 
             if (in_array($company->value, (array) config('cobro.weekly.companies'), true)) {
-                $slots = self::weeklySlots($today);
+                $slots = self::weeklySlots($today, WeeklyCollection::schedule($company));
 
                 for ($back = count($slots); $back >= 1; $back--) {
                     $scheduledFor = $slots[$back - 1];
@@ -86,24 +88,22 @@ final class CobroDemoSeeder extends Seeder
     }
 
     /**
-     * The last WEEKLY_RUNS scheduled weekly days (cobro.weekly.days) before
-     * $today, at cobro.weekly.time, the latest first; each on its own day,
-     * so every run has its own slot.
+     * The last WEEKLY_RUNS days of $schedule (the company's
+     * cobro.weekly.schedules) before $today, at its time, the latest
+     * first; each on its own day, so every run has its own slot.
      *
      * @return list<CarbonImmutable>
      */
-    private static function weeklySlots(CarbonImmutable $today): array
+    private static function weeklySlots(CarbonImmutable $today, WeeklySchedule $schedule): array
     {
-        $days = array_map('intval', (array) config('cobro.weekly.days', [2, 5]));
-        [$hour, $minute] = array_map('intval', explode(':', (string) config('cobro.weekly.time', '17:00')));
         $slots = [];
 
         // A week back per run is enough for any non-empty list of days.
         for ($back = 1; $back <= 7 * self::WEEKLY_RUNS && count($slots) < self::WEEKLY_RUNS; $back++) {
             $day = $today->subDays($back);
 
-            if (in_array($day->dayOfWeek, $days, true)) {
-                $slots[] = $day->setTime($hour, $minute);
+            if (in_array($day->dayOfWeek, $schedule->days, true)) {
+                $slots[] = $schedule->slotOn($day);
             }
         }
 

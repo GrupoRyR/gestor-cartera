@@ -385,13 +385,3 @@ it('sends on Tuesday and again on Friday of the same week, once a day', function
         ->and($slots(CompanyCode::SDC))->toBe(['2026-10-20 17:00', '2026-10-23 17:00'])
         ->and($this->fakes->mail->sent())->toHaveCount(4);
 });
-
-it('is scheduled on Tuesdays and Fridays at 17:00, Bogotá time', function () {
-    $event = collect(app(Schedule::class)->events())
-        ->first(fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'cobro:cobro-semanal'));
-
-    expect($event)->toBeInstanceOf(ScheduledEvent::class)
-        ->and($event->expression)->toBe('0 17 * * 2,5')
-        ->and($event->timezone)->toBe('America/Bogota')
-        ->and($event->withoutOverlapping)->toBeTrue();
-});

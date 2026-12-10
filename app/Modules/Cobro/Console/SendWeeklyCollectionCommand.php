@@ -5,13 +5,16 @@ namespace App\Modules\Cobro\Console;
 use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
+use App\Modules\Cobro\Infrastructure\Runs\WeeklyCollection;
 use App\Modules\Cobro\Providers\CobroServiceProvider;
+use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Carbon\CarbonImmutable;
 
 /**
  * cobro:cobro-semanal: starts the weekly collection of overdue invoices
- * (4.1) for each company of config cobro.weekly.companies. The slot is
- * today at cobro.weekly.time (Bogotá), so the scheduled Tuesday or Friday
+ * (4.1) for each company of config cobro.weekly.companies (or of
+ * --empresa; the scheduler runs one event per company). The slot is today
+ * at the company's time (cobro.weekly.schedules, Bogotá), so the scheduled
  * run and any manual run of the same day are the same run.
  */
 final class SendWeeklyCollectionCommand extends StartRunCommand
@@ -31,10 +34,8 @@ final class SendWeeklyCollectionCommand extends StartRunCommand
         return app(RunDefinitions::class)->for(RunKind::Weekly);
     }
 
-    protected function slot(CarbonImmutable $now): CarbonImmutable
+    protected function slot(CompanyCode $company, CarbonImmutable $now): CarbonImmutable
     {
-        [$hour, $minute] = array_map('intval', explode(':', (string) config('cobro.weekly.time', '17:00')));
-
-        return $now->setTimezone(CobroServiceProvider::TIMEZONE)->setTime($hour, $minute);
+        return WeeklyCollection::schedule($company)->slotOn($now->setTimezone(CobroServiceProvider::TIMEZONE));
     }
 }

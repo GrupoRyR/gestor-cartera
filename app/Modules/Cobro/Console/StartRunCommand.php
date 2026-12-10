@@ -25,9 +25,9 @@ abstract class StartRunCommand extends Command
     abstract protected function definition(): RunDefinition;
 
     /**
-     * The slot this run belongs to; one run per company and slot.
+     * The slot the run of $company belongs to; one run per company and slot.
      */
-    abstract protected function slot(CarbonImmutable $now): CarbonImmutable;
+    abstract protected function slot(CompanyCode $company, CarbonImmutable $now): CarbonImmutable;
 
     /**
      * Whether to send a definition whose format is still a draft (only a
@@ -64,9 +64,10 @@ abstract class StartRunCommand extends Command
             return self::FAILURE;
         }
 
-        $slot = $this->slot(CarbonImmutable::now());
+        $now = CarbonImmutable::now();
 
         foreach ($companies as $company) {
+            $slot = $this->slot($company, $now);
             $name = ['empresa' => $company->label(), 'tipo' => $kind->label()];
             $run = $planner->start($definition, $company, $slot, cutoff: $this->cutoff($definition, $company, $slot));
 
