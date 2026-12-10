@@ -1,0 +1,113 @@
+<?php
+
+use App\Modules\Soportes\Application\Upload\NewReceipt;
+use App\Modules\Soportes\Application\Upload\UploadReceipt;
+use App\Modules\Soportes\Database\Seeders\SoportesPermissionSeeder;
+use App\Modules\Soportes\Domain\ReceiptStatus;
+use App\Modules\Soportes\Infrastructure\Models\Receipt;
+use App\Modules\Soportes\Infrastructure\Models\ReceiptFile;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Fakes\ContractFakes;
+use Tests\Modules\Soportes\Support\OverdueClient;
+use Tests\Modules\Soportes\Support\SoportesUsers;
+
+/*
+ * A receipt that may duplicate another is marked, never refused: the same
+ * file (sha256), or the same company, client, amount and payment date, in a
+ * receipt that is not rejected.
+ */
+beforeEach(function () {
+    $this->seed(SoportesPermissionSeeder::class);
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 10:00:00', 'America/Bogota'));
+    $this->fakes = ContractFakes::install($this->app);
+    Storage::fake('local');
+    $this->client = OverdueClient::add($this->fakes->cartera, advisorCode: 10);
+    $this->advisor = SoportesUsers::advisor();
+});
+
+/**
+ * A small PDF whose bytes depend only on $tag: the same tag is the same file.
+ */
+function duplicatePdf(string $tag): UploadedFile
+{
+    return UploadedFile::fake()->createWithContent('comprobante.pdf', "%PDF-1.4
+% {$tag}
+%%EOF
+");
+}
+
+/**
+ * Uploads a receipt of the test client with the PDF of $file.
+ */
+function duplicateUpload(string $amount = '1250000.50', string $paidAt = '2026-11-18', string $file = 'a'): Receipt
+{
+    return app(UploadReceipt::class)->handle(new NewReceipt(
+        clientId: test()->client->id,
+        documentNumbers: ['FV-1001'],
+        amount: $amount,
+        paidAt: CarbonImmutable::parse($paidAt),
+        files: [duplicatePdf($file)],
+    ), test()->advisor);
+}
+
+describe('marking on upload', function () {
+    it('stores the sha256 of each file', function () {
+        $file = duplicatePdf('a');
+        $expected = hash_file('sha256', $file->getPathname());
+
+        $receipt = app(UploadReceipt::class)->handle(new NewReceipt(
+            clientId: $this->client->id,
+            documentNumbers: ['FV-1001'],
+            amount: '1000',
+            paidAt: CarbonImmutable::parse('2026-11-18'),
+            files: [$file],
+        ), $this->advisor);
+
+        expect(ReceiptFile::query()->where('soporte_id', $receipt->id)->value('sha256'))->toBe($expected);
+    });
+
+    it('marks a second upload of the same file, whatever its data', function () {
+        $first = duplicateUpload(amount: '1000');
+        $second = duplicateUpload(amount: '2000', paidAt: '2026-11-17');
+
+        expect($first->fresh()->possible_duplicate_of)->toBeNull()
+            ->and($second->fresh()->possible_duplicate_of)->toBe($first->id)
+            ->and($second->fresh()->status)->toBe(ReceiptStatus::Pending);
+    });
+
+    it('marks the same client, amount and payment date with another file, against the earliest receipt', function () {
+        $first = duplicateUpload(file: 'a');
+        duplicateUpload(file: 'b');
+        $third = duplicateUpload(amount: '1250000.5', file: 'c');
+
+        expect($third->fresh()->possible_duplicate_of)->toBe($first->id);
+    });
+
+    it('leaves a receipt unmarked when only the date or the amount matches, or the match was rejected', function () {
+        $rejected = duplicateUpload(file: 'a');
+        $rejected->forceFill(['status' => ReceiptStatus::Rejected, 'rejection_reason' => 'Ilegible.'])->save();
+
+        $sameData = duplicateUpload(file: 'b');
+        $otherDate = duplicateUpload(paidAt: '2026-11-17', file: 'c');
+        $otherAmount = duplicateUpload(amount: '999', file: 'd');
+
+        expect($sameData->fresh()->possible_duplicate_of)->toBeNull()
+            ->and($otherDate->fresh()->possible_duplicate_of)->toBeNull()
+            ->and($otherAmount->fresh()->possible_duplicate_of)->toBeNull();
+    });
+
+    it('never matches by file a receipt uploaded before files had a hash, but still by its data', function () {
+        $legacy = Receipt::factory()->forClient($this->fakes->cartera->client($this->client->id)->summary)
+            ->create(['amount' => '1250000.50', 'paid_at' => '2026-11-18']);
+        ReceiptFile::query()->create(['soporte_id' => $legacy->id, 'path' => 'soportes/SGX/2026/11/viejo.pdf', 'original_name' => 'viejo.pdf', 'mime' => 'application/pdf', 'size' => 10]);
+
+        $otherData = duplicateUpload(amount: '1000');
+        $sameData = duplicateUpload(file: 'b');
+
+        expect(ReceiptFile::query()->where('soporte_id', $legacy->id)->value('sha256'))->toBeNull()
+            ->and($otherData->fresh()->possible_duplicate_of)->toBeNull()
+            ->and($sameData->fresh()->possible_duplicate_of)->toBe($legacy->id);
+    });
+});

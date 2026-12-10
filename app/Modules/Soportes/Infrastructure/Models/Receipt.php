@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PaymentMethod|null $method
  * @property string|null $note
  * @property ReceiptStatus $status
+ * @property int|null $possible_duplicate_of An earlier receipt with the same file, or the same client, amount and payment date.
  * @property string|null $receipt_number
  * @property string|null $rejection_reason
  * @property int $uploaded_by
@@ -54,7 +55,7 @@ final class Receipt extends Model
 
     protected $fillable = [
         'company', 'client_id', 'client_code', 'client_name', 'advisor_code', 'amount', 'paid_at', 'method', 'note',
-        'status', 'receipt_number', 'rejection_reason', 'uploaded_by', 'reviewed_by', 'reviewed_at',
+        'status', 'possible_duplicate_of', 'receipt_number', 'rejection_reason', 'uploaded_by', 'reviewed_by', 'reviewed_at',
     ];
 
     /**
@@ -80,6 +81,7 @@ final class Receipt extends Model
             'paid_at' => 'date',
             'method' => PaymentMethod::class,
             'status' => ReceiptStatus::class,
+            'possible_duplicate_of' => 'integer',
             'uploaded_by' => 'integer',
             'reviewed_by' => 'integer',
             'reviewed_at' => 'datetime',

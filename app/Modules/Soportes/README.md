@@ -49,9 +49,9 @@ Only `pendiente` moves, and only to `aplicado` or `rechazado` (`ReceiptStatus::c
 
 Migrations `2026_10_09_*`:
 
-- `soportes`: the receipt. `company`, `client_id`, `client_code`, `client_name` and `advisor_code` are copies taken at upload, so the inbox lists receipts from its own rows and never depends on the current snapshot or on the company the user has open. `client_id` is Core's client id, without a foreign key (modules never constrain each other's tables); it is read live only for the advisor's `view` rule. `uploaded_by` restricts deletes (users are soft-deleted, so who uploaded is never lost); `reviewed_by` is set to null if the user row is ever removed.
+- `soportes`: the receipt. `company`, `client_id`, `client_code`, `client_name` and `advisor_code` are copies taken at upload, so the inbox lists receipts from its own rows and never depends on the current snapshot or on the company the user has open. `client_id` is Core's client id, without a foreign key (modules never constrain each other's tables); it is read live only for the advisor's `view` rule. `uploaded_by` restricts deletes (users are soft-deleted, so who uploaded is never lost); `reviewed_by` is set to null if the user row is ever removed. `possible_duplicate_of` points to the earlier receipt this one may duplicate (see «Possible duplicates»), set to null if that receipt is ever deleted.
 - `soporte_facturas`: the open invoices the receipt covers, copied at upload (document number and type, due date, balance, days overdue). Core's invoice id changes with every snapshot, so it is never stored.
-- `soporte_archivos`: the files (PDF, JPG or PNG; 1 to 3 per receipt, 10 MB each), with the sniffed MIME type and size in bytes.
+- `soporte_archivos`: the files (PDF, JPG or PNG; 1 to 3 per receipt, 10 MB each), with the sniffed MIME type, size in bytes and `sha256` of the content (null for files uploaded before it was kept).
 
 Deleting a receipt deletes its invoice and file rows.
 
@@ -63,7 +63,11 @@ Deleting a receipt deletes its invoice and file rows.
 - every document number must be one of the client's open invoices (`OpenInvoices`: `openInvoices()` with `balance > 0`, so credit notes are left out; overdue or not, user decision 2026-11-26); otherwise `ReceiptRefused` on `facturas`. Invoices are matched by document number, never by `Invoice::$id`, which changes with every snapshot; a document with split payment terms copies every open installment;
 - every file's sniffed content type must be PDF, JPEG or PNG; otherwise `ReceiptRefused` on `archivos`.
 
-The files are written first, then the receipt, its invoices and files are saved in one transaction with the audit entry `soportes.receipt.uploaded` (subject `soporte`; company, client id, amount, payment date, method and status; context: how many invoices and files). If anything fails, the files already written are deleted. No e-mail is sent.
+The files are written first, then the receipt, its invoices and files are saved in one transaction with the audit entry `soportes.receipt.uploaded` (subject `soporte`; company, client id, amount, payment date, method, status and `possible_duplicate_of`; context: how many invoices and files). If anything fails, the files already written are deleted. No e-mail is sent.
+
+### Possible duplicates
+
+A receipt is never refused as a duplicate (user decision): it is marked. On upload, `possible_duplicate_of` takes the lowest id among the receipts of the same company that are not `rechazado` and have one of its files (same `sha256`) or the same client, amount and payment date. Files without `sha256` never match by file, only by data.
 
 ### Screens
 

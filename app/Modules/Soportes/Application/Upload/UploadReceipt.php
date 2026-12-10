@@ -7,6 +7,7 @@ use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientDetail;
+use App\Modules\Core\Contracts\Data\ClientSummary;
 use App\Modules\Core\Contracts\Data\Invoice;
 use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Soportes\Domain\Exceptions\ReceiptRefused;
@@ -14,7 +15,9 @@ use App\Modules\Soportes\Domain\ReceiptStatus;
 use App\Modules\Soportes\Infrastructure\Files\ReceiptStorage;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -31,6 +34,9 @@ use Throwable;
  *
  * The files are written first; when the database work fails they are
  * deleted again, so no file is left without its receipt.
+ *
+ * A receipt that may duplicate another is marked, never refused
+ * (possible_duplicate_of): see possibleDuplicateOf().
  */
 final readonly class UploadReceipt
 {
@@ -73,6 +79,7 @@ final readonly class UploadReceipt
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
                     'mime' => $this->storage->acceptedType($file),
                     'size' => (int) $file->getSize(),
+                    'sha256' => hash_file('sha256', $file->getPathname()) ?: throw new RuntimeException('The receipt file could not be hashed.'),
                 ];
             }
 
@@ -120,7 +127,7 @@ final readonly class UploadReceipt
 
     /**
      * @param  list<Invoice>  $invoices
-     * @param  list<array{path: string, original_name: string, mime: string, size: int}>  $files
+     * @param  list<array{path: string, original_name: string, mime: string, size: int, sha256: string}>  $files
      */
     private function save(NewReceipt $input, ClientDetail $client, array $invoices, array $files, User $uploader): Receipt
     {
@@ -137,6 +144,7 @@ final readonly class UploadReceipt
             'method' => $input->method,
             'note' => $input->note,
             'status' => ReceiptStatus::Pending,
+            'possible_duplicate_of' => $this->possibleDuplicateOf($input, $summary, array_column($files, 'sha256')),
             'uploaded_by' => $uploader->getKey(),
         ]);
 
@@ -159,11 +167,35 @@ final readonly class UploadReceipt
             'paid_at' => $input->paidAt->format('Y-m-d'),
             'method' => $input->method?->value,
             'status' => ReceiptStatus::Pending->value,
+            'possible_duplicate_of' => $receipt->possible_duplicate_of,
         ], [
             'invoices' => count(array_unique($input->documentNumbers)),
             'files' => count($files),
         ]);
 
         return $receipt;
+    }
+
+    /**
+     * The earliest receipt of the same company, not rejected, that has one
+     * of these files, or the same client, amount and payment date. Files
+     * uploaded before their hash was kept never match by file.
+     *
+     * @param  list<string>  $hashes
+     */
+    private function possibleDuplicateOf(NewReceipt $input, ClientSummary $client, array $hashes): ?int
+    {
+        $id = Receipt::query()
+            ->where('company', $client->company->value)
+            ->where('status', '!=', ReceiptStatus::Rejected->value)
+            ->where(fn (Builder $match) => $match
+                ->whereHas('files', fn (Builder $files) => $files->whereIn('sha256', $hashes))
+                ->orWhere(fn (Builder $same) => $same
+                    ->where('client_id', $client->id)
+                    ->where('amount', $input->amount)
+                    ->whereDate('paid_at', $input->paidAt->format('Y-m-d'))))
+            ->min('id');
+
+        return $id === null ? null : (int) $id;
     }
 }
