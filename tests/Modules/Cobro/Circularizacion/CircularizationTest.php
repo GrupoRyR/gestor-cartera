@@ -73,7 +73,7 @@ it('mails every client with a balance in its company format, at the close of the
     $quimicos = cobroCircularizationMail($this->portfolio->quimicos->summary->id);
 
     expect($tornillo->to)->toBe(['tesoreria@tornillo.example', 'pagos@tornillo.example'])
-        ->and($tornillo->subject)->toBe('Circularización de Cartera – Corte al 31 de octubre de 2026')
+        ->and($tornillo->subject)->toBe('SGX-Circularización Cartera cierre al 31 de octubre')
         ->and($tornillo->category)->toBe('circularizacion')
         ->and($tornillo->company)->toBe(CompanyCode::SGX)
         ->and(VisibleText::of($tornillo->html))->toContain('FV-1188')->toContain('FV-1201')->toContain('FV-1250')
@@ -260,7 +260,7 @@ it('previews the next circularization with its copies and no draft notice', func
         ->getContent();
 
     expect($html)->not->toContain('data-banner="borrador"')
-        ->toContain('Corte al 31 de octubre de 2026')
+        ->toContain('SGX-Circularización Cartera cierre al 31 de octubre')
         ->toContain('Cod.Cliente')
         ->toContain('FV-1250');
 });
@@ -272,7 +272,7 @@ it('sends a test to the user only, without copies', function () {
         ->post('/cobro/circularizacion/SGX/prueba', ['cliente' => $this->portfolio->tornillo->summary->id])
         ->assertSessionHas('status', 'Te enviamos la prueba a maria.rojas@segurex.com.');
 
-    $this->fakes->mail->assertSent(fn (OutgoingMail $mail): bool => $mail->subject === '[Prueba] Circularización de Cartera – Corte al 31 de octubre de 2026'
+    $this->fakes->mail->assertSent(fn (OutgoingMail $mail): bool => $mail->subject === '[Prueba] SGX-Circularización Cartera cierre al 31 de octubre'
         && $mail->to === ['maria.rojas@segurex.com']
         && $mail->cc === [], times: 1);
 });

@@ -109,7 +109,7 @@ return [
         // for word (client-facing: they keep "usted" as written).
         'circularizacion' => [
             'SGX' => [
-                'asunto' => 'Circularización de Cartera – Corte al {fecha_cierre}',
+                'asunto' => 'SGX-Circularización Cartera cierre al {dia_mes_cierre}',
                 'inicio' => "Buen día\n\n"
                     ."Estimado cliente {cliente}\n\n"
                     ."Cordial saludo,\n\n"
