@@ -97,6 +97,13 @@ it('sends Derivados on Tuesday and Thursday and Segurex on Tuesday and Friday, o
         ->and($slots(CompanyCode::SDC))->toBe(['2026-10-20 17:00', '2026-10-22 17:00']);
 });
 
+it('uses the days of Segurex for a company without days', function () {
+    config(['cobro.weekly.schedules.SDC' => ['days' => [], 'time' => '16:30']]);
+
+    expect(app(RunDefinitions::class)->for(RunKind::Weekly)->nextRunAt(CompanyCode::SDC, CarbonImmutable::parse('2026-10-21 10:00', 'America/Bogota'))->format('Y-m-d H:i'))
+        ->toBe('2026-10-23 16:30');
+});
+
 it('runs each company at its own time', function () {
     config(['cobro.weekly.schedules.SDC' => ['days' => [2, 4], 'time' => '16:30']]);
     $this->travelTo(CarbonImmutable::parse('2026-10-22 16:30:00', 'America/Bogota'));

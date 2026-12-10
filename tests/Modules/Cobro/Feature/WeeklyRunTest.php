@@ -363,7 +363,7 @@ it('runs only for the companies of the weekly collection', function () {
     $this->fakes->mail->assertSentTo('pagos@quimicos.example');
 });
 
-it('sends on Tuesday and again on Friday of the same week, once a day', function () {
+it('runs by hand again on another day of the same week, once a day', function () {
     $this->travelTo(CarbonImmutable::parse('2026-10-20 17:00:00', 'America/Bogota'));
     $this->artisan('cobro:cobro-semanal')->assertSuccessful();
     $tuesdayMails = count($this->fakes->mail->sent());

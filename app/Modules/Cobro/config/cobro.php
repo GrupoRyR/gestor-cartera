@@ -94,8 +94,8 @@ return [
     // Fridays, Derivados on Tuesdays and Thursdays, both at 17:00 (the
     // robot loads SAP at 16:00). Days use the cron numbering (0 = Sunday,
     // 2 = Tuesday, 4 = Thursday, 5 = Friday); a client still overdue gets
-    // both mails of the week. A company without a schedule here uses
-    // Segurex's days and time.
+    // both mails of the week. A company without a schedule (or without
+    // days) here uses Segurex's.
     'weekly' => [
         'companies' => ['SGX', 'SDC'],
         'schedules' => [

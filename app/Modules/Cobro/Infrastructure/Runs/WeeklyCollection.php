@@ -25,8 +25,8 @@ use Carbon\CarbonImmutable;
 /**
  * 4.1: on each company's days and time (config cobro.weekly.schedules:
  * Segurex on Tuesdays and Fridays, Derivados on Tuesdays and Thursdays,
- * at 17:00), each client with overdue invoices (daysOverdue > 0 in the latest snapshot)
- * gets the statement of its open invoices, the overdue ones highlighted,
+ * at 17:00), each client with overdue invoices (daysOverdue > 0 in the
+ * latest snapshot) gets the statement of its open invoices, the overdue ones highlighted,
  * with the company's editable template. The run's amount and invoice count are the
  * overdue ones. The mail copies (Cc) the company's CopyStore recipients;
  * a test send copies nobody.
@@ -68,17 +68,18 @@ final class WeeklyCollection implements RunDefinition
 
     /**
      * When $company's weekly collection runs (config
-     * cobro.weekly.schedules.<CODE>); Segurex's schedule when the company
-     * has none.
+     * cobro.weekly.schedules.<CODE>); Segurex's days or time when the
+     * company has none, so an empty list never reaches the scheduler.
      */
     public static function schedule(CompanyCode $company): WeeklySchedule
     {
-        $default = ['days' => [2, 5], 'time' => '17:00'];
-        $schedule = (array) config("cobro.weekly.schedules.{$company->value}", config('cobro.weekly.schedules.SGX', $default));
+        $segurex = (array) config('cobro.weekly.schedules.SGX', []) + ['days' => [2, 5], 'time' => '17:00'];
+        $own = (array) config("cobro.weekly.schedules.{$company->value}", []);
+        $days = array_values(array_map('intval', (array) ($own['days'] ?? [])));
 
         return new WeeklySchedule(
-            array_values(array_map('intval', (array) ($schedule['days'] ?? $default['days']))),
-            (string) ($schedule['time'] ?? $default['time']),
+            $days !== [] ? $days : array_values(array_map('intval', (array) $segurex['days'])),
+            (string) ($own['time'] ?? $segurex['time']),
         );
     }
 
