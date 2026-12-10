@@ -18,6 +18,10 @@ final class CobroPermissionSeeder extends PermissionSeeder
      * - cobro.replies: the client replies inbox (read and mark messages).
      * - cobro.export: the Excel download of the collection report, for the
      *   same roles as cobro.view.
+     * - cobro.runs.cancel: cancel or resume a day's weekly collection of a
+     *   company before it starts («Próximos envíos»). The roles the user
+     *   named: administration, portfolio manager and analyst; never
+     *   treasury or advisors.
      *
      * @return array<string, list<string|\BackedEnum>>
      */
@@ -28,6 +32,7 @@ final class CobroPermissionSeeder extends PermissionSeeder
             'cobro.export' => [Role::Admin, Role::PortfolioManager, Role::PortfolioAnalyst],
             'cobro.manage' => [Role::PortfolioManager, Role::PortfolioAnalyst],
             'cobro.replies' => [Role::PortfolioManager, Role::PortfolioAnalyst],
+            'cobro.runs.cancel' => [Role::Admin, Role::PortfolioManager, Role::PortfolioAnalyst],
         ];
     }
 }

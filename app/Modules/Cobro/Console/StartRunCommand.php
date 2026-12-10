@@ -6,8 +6,10 @@ use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Domain\Runs\ItemStatus;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
 use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Cobro\Infrastructure\Runs\SlotCancellations;
 use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Support\Formatting\DateFormat;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -18,7 +20,8 @@ use Illuminate\Support\Facades\Log;
  * --empresa), saves the run of the current schedule slot and queues its
  * mails. Running it again for the same slot does nothing (and logs the
  * skip), so a manual run after the scheduled one, or the scheduled one
- * after «Enviar circularización ahora», never mails a client twice.
+ * after «Enviar circularización ahora», never mails a client twice. A
+ * slot cancelled in «Próximos envíos» (SlotCancellations) is skipped too.
  */
 abstract class StartRunCommand extends Command
 {
@@ -65,10 +68,26 @@ abstract class StartRunCommand extends Command
         }
 
         $now = CarbonImmutable::now();
+        $cancellations = app(SlotCancellations::class);
 
         foreach ($companies as $company) {
             $slot = $this->slot($company, $now);
             $name = ['empresa' => $company->label(), 'tipo' => $kind->label()];
+            $cancellation = $cancellations->find($kind, $company, $slot);
+
+            if ($cancellation !== null) {
+                $local = $slot->setTimezone(CobroServiceProvider::TIMEZONE);
+                $this->warn(__('cobro::envios.consola.cancelado', $name + ['fecha' => DateFormat::date($local).' '.$local->format('H:i'), 'motivo' => $cancellation->reason]));
+                Log::info('Cobro run skipped: the slot was cancelled.', [
+                    'company' => $company->value,
+                    'kind' => $kind->value,
+                    'slot' => $local->format('Y-m-d H:i'),
+                    'cancellation' => $cancellation->id,
+                ]);
+
+                continue;
+            }
+
             $run = $planner->start($definition, $company, $slot, cutoff: $this->cutoff($definition, $company, $slot));
 
             if ($run === null) {

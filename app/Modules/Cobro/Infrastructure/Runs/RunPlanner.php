@@ -155,7 +155,7 @@ final class RunPlanner
     /**
      * $scheduledFor as saved: the app timezone, to the minute.
      */
-    private static function slot(CarbonImmutable $scheduledFor): CarbonImmutable
+    public static function slot(CarbonImmutable $scheduledFor): CarbonImmutable
     {
         return $scheduledFor->setTimezone((string) config('app.timezone'))->startOfMinute();
     }

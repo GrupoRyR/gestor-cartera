@@ -23,7 +23,7 @@ Correo de cobro por Microsoft Graph desde el buzón de cada empresa: cobro seman
 | `GET /cobro/copias` | `cobro.copias.edit` | `cobro.manage` | Copias (CC) del cobro semanal y de la circularización por empresa: correos fijos, el asesor del cliente y los gerentes de cada grupo de SAP. |
 | `GET /cobro/firma` | `cobro.firma.edit` | `cobro.manage` | Quién firma los correos de cada empresa: nombre, cargo, móvil y extensión del PBX (ver «Firma del correo»). |
 
-Permisos (`CobroPermissionSeeder`): `cobro.view` y `cobro.export` para administrador, gerente y analista de cartera; `cobro.manage` y `cobro.replies` para gerente y analista. El despliegue (`deploy/deploy.sh`) corre `db:seed --force`, que crea los permisos nuevos y deja los que ya existen.
+Permisos (`CobroPermissionSeeder`): `cobro.view` y `cobro.export` para administrador, gerente y analista de cartera; `cobro.manage` y `cobro.replies` para gerente y analista. `cobro.runs.cancel` (cancelar o reanudar el cobro semanal de un día) para administrador, gerente y analista de cartera; nunca para tesorería ni asesores. El despliegue (`deploy/deploy.sh`) corre `db:seed --force`, que crea los permisos nuevos y deja los que ya existen.
 
 ## Informe de cobro
 
@@ -46,6 +46,8 @@ Permisos (`CobroPermissionSeeder`): `cobro.view` y `cobro.export` para administr
 | `cobro:reclasificar-rebotes {--desde=} {--dry-run}` | A mano | Vuelve rebotes los informes de entrega guardados como respuestas, solo con lo guardado y con reglas estrictas (ver «Qué cuenta como rebote»). |
 
 **Derivados entra al cobro semanal**: el primer martes o viernes después de desplegar sale de verdad para sus clientes vencidos desde `COBRO_MAILBOX_SDC`. Antes, confirma que ese buzón está en el alcance de Graph (ver «Microsoft Graph») y envíate una prueba desde `/cobro/semanal`.
+
+**Cancelar el cobro de un día**: un envío del cobro semanal de una empresa se puede cancelar antes de que empiece, con un motivo (`SlotCancellations`, tabla `cobro_cancelaciones`, una fila por empresa, tipo y fecha). `cobro:cobro-semanal` lo salta, programado o a mano: avisa en la consola y en el registro, y no prepara el envío. Reanudarlo antes de la hora borra la fila. La bitácora guarda las dos acciones (`cobro.weekly.slot_cancelled` y `cobro.weekly.slot_resumed`) con quién, la fecha y el motivo. Un envío que ya empezó o cuya hora pasó no se puede cancelar ni reanudar.
 
 **Clientes en jurídico**: ni el cobro semanal ni la circularización mensual le escriben a un cliente en estado «Jurídico», en ninguna empresa. Queda en el envío como «Excluido», con el motivo «Cliente en cobro jurídico», en la vista previa y en el informe, sin agregarlo a la lista de exclusión. El estado se lee al preparar el envío.
 
