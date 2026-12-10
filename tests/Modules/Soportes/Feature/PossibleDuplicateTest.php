@@ -165,6 +165,8 @@ describe('the mark on screen', function () {
         expect($html)->toContain('data-modal-open="rechazar-duplicado"')
             ->and($html)->toMatch('/<dialog[^>]*id="rechazar-duplicado"/')
             ->and($html)->toContain("¿Rechazas este soporte como duplicado de #{$this->original->id}?")
+            ->and($html)->toContain('<form id="rechazar-duplicado-form"')
+            ->and($html)->toMatch('/<button[^>]*form="rechazar-duplicado-form"[^>]*type="submit"|<button[^>]*type="submit"[^>]*form="rechazar-duplicado-form"/')
             ->and(strpos($html, 'Marcar aplicado'))->toBeLessThan(strpos($html, 'data-modal-open="rechazar-duplicado"'));
     });
 
@@ -209,7 +211,7 @@ describe('the mark on screen', function () {
             ->and($queries())->toBe($few);
     });
 
-    it('rejects the duplicate in one step with the reason Duplicado', function () {
+    it('rejects the duplicate with the reason Duplicado once confirmed', function () {
         $this->actingAs(SoportesUsers::analyst())
             ->from(route('soportes.show', $this->duplicate))
             ->patch(route('soportes.reject', $this->duplicate), ['motivo' => "Duplicado de #{$this->original->id}"])
