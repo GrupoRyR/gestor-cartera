@@ -399,9 +399,9 @@ Solo se escriben los clientes cuyos valores cambian. Cuando cambia el estado de 
 | `asesor` | Los clientes de los asesores de SAP vinculados a él (`advisors.user_id`), y esos asesores. |
 | `gerente_comercial` | Los de los asesores de su equipo (`advisor_team`) y de los vinculados a él, y esos asesores. |
 | `tesoreria` o sin rol | Ninguno. |
+| Invitado, inactivo o eliminado | Ninguno: no tiene empresas (`CompanyAccess`). |
 
 `asesor` y `gerente_comercial` solo ven las empresas con portal de asesores (función `advisor_portal`, ver «Funciones por empresa»): en SDC no ven ningún cliente, aunque sus asesores de SAP sigan cargados y vinculados. Si además tienen un rol de la primera fila, ese rol manda y ven todo.
-| Invitado, inactivo o eliminado | Ninguno: no tiene empresas (`CompanyAccess`). |
 
 - Un cliente es de un asesor por empresa y código (`clients.company` y `clients.advisor_code`): el 12 de SGX y el 12 de SDC son asesores distintos.
 - Un usuario con varios roles ve la suma de lo que ve cada uno.
