@@ -6,6 +6,7 @@ use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\SlotCancellation;
 use App\Modules\Cobro\Infrastructure\Runs\CannotChangeSlot;
 use App\Modules\Cobro\Infrastructure\Runs\SlotCancellations;
+use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use Carbon\CarbonImmutable;
@@ -90,6 +91,28 @@ it('refuses to cancel a slot that already started', function () {
 it('refuses to cancel a slot whose time passed', function () {
     expect(fn () => $this->cancellations->cancel(CompanyCode::SGX, $this->slot->subDay(), 'Tarde', userId: null))
         ->toThrow(CannotChangeSlot::class, 'La hora de ese envío ya pasó.');
+});
+
+it('keeps the cancellation and its audit entry together when the audit log fails', function () {
+    $this->cancellations->cancel(CompanyCode::SGX, $this->slot, 'Festivo interno', userId: null);
+    $this->app->instance(AuditLogger::class, new class implements AuditLogger
+    {
+        public function record(string $action, ?string $subjectType = null, int|string|null $subjectId = null, array $changes = [], array $context = []): void
+        {
+            throw new RuntimeException('The audit log is down.');
+        }
+    });
+    $failing = app(SlotCancellations::class);
+
+    // Resuming leaves the cancellation in place, so the send stays cancelled.
+    expect(fn () => $failing->resume(CompanyCode::SGX, $this->slot))
+        ->toThrow(CannotChangeSlot::class, 'No se pudo guardar el cambio. Inténtalo de nuevo; el envío sigue como estaba.')
+        ->and($this->cancellations->find(RunKind::Weekly, CompanyCode::SGX, $this->slot))->not->toBeNull();
+
+    // Cancelling saves nothing, so the send still goes out.
+    expect(fn () => $failing->cancel(CompanyCode::SDC, $this->slot, 'Festivo interno', userId: null))
+        ->toThrow(CannotChangeSlot::class, 'No se pudo guardar el cambio. Inténtalo de nuevo; el envío sigue como estaba.')
+        ->and($this->cancellations->find(RunKind::Weekly, CompanyCode::SDC, $this->slot))->toBeNull();
 });
 
 it('refuses to cancel without a reason', function () {
