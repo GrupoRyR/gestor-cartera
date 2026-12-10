@@ -26,6 +26,9 @@ return [
         'motivo' => 'Duplicado de #:id',
         'ayuda' => 'Lo rechaza con el motivo «Duplicado de #:id», que el asesor ve.',
         'enviar' => 'Rechazar por duplicado',
+        'pregunta' => '¿Rechazas este soporte como duplicado de #:id? El asesor verá el motivo «Duplicado de #:id» y no se puede deshacer.',
+        'cancelar' => 'Cancelar',
+        'confirmar' => 'Sí, rechazar',
     ],
 
     'ya_revisado' => 'Este soporte ya fue revisado, así que no se cambió nada.',

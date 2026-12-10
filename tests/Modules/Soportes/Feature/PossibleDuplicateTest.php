@@ -157,6 +157,15 @@ describe('the mark on screen', function () {
             ->and($html)->not->toContain('Rechazar por duplicado');
     });
 
+    it('asks to confirm the duplicate reject in a dialog placed after the apply form', function () {
+        $html = $this->actingAs(SoportesUsers::analyst())->get("/soportes/{$this->duplicate->id}")->assertOk()->getContent();
+
+        expect($html)->toContain('data-modal-open="rechazar-duplicado"')
+            ->and($html)->toMatch('/<dialog[^>]*id="rechazar-duplicado"/')
+            ->and($html)->toContain("¿Rechazas este soporte como duplicado de #{$this->original->id}?")
+            ->and(strpos($html, 'Marcar aplicado'))->toBeLessThan(strpos($html, 'data-modal-open="rechazar-duplicado"'));
+    });
+
     it('rejects the duplicate in one step with the reason Duplicado', function () {
         $this->actingAs(SoportesUsers::analyst())
             ->from(route('soportes.show', $this->duplicate))
