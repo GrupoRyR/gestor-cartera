@@ -34,6 +34,20 @@ it('writes the cutoff date in words with «del» before the year, as Derivados t
         ->and(Placeholders::unknown('Corte al {fecha_cierre_del}'))->toBe([]);
 });
 
+it('writes the day and month of the cutoff, without the year, as Segurex titles it', function (?string $cutoff, string $words) {
+    expect(cobroCutoffWordsValues($cutoff)['dia_mes_cierre'])->toBe($words);
+})->with([
+    'November close' => ['2026-11-30', '30 de noviembre'],
+    'December close' => ['2026-12-31', '31 de diciembre'],
+    'February close, its real last day' => ['2027-02-28', '28 de febrero'],
+    'no cutoff' => [null, '—'],
+]);
+
+it('accepts {dia_mes_cierre} in a template and describes it', function () {
+    expect(Placeholders::unknown('cierre al {dia_mes_cierre}'))->toBe([])
+        ->and(Placeholders::ALLOWED['dia_mes_cierre'])->toBe('Día y mes del corte de la cartera, sin el año, p. ej. 30 de noviembre');
+});
+
 it('keeps {fecha_corte} as a DD/MM/AAAA date', function () {
     expect(cobroCutoffWordsValues('2026-05-31')['fecha_corte'])->toBe('31/05/2026');
 });
