@@ -19,8 +19,8 @@ use Tests\Modules\Core\Support\TeamUsers;
 
 /*
  * Who changes the status of a commitment (docs/arquitectura.md §6.5): its
- * writer (the SGX advisor of the client, the SDC analyst) and, in both
- * companies, the portfolio analyst and manager, who only mark it fulfilled
+ * writer (the SGX advisor of the client, the SDC analyst or manager) and, in
+ * both companies, the portfolio analyst and manager, who only mark it fulfilled
  * or broken. Agro Arango is an overdue SGX client of advisor 12 (Carlos);
  * Granos Giraldo, an overdue SDC client of advisor 12 (Hernán).
  */

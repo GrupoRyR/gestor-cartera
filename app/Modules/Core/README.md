@@ -74,14 +74,14 @@ Los valores de la tabla son los de siembra (`config('core.companies')`). Los vig
 | `created_by` | Quién lo registró. Un usuario con compromisos no se borra del todo; con el borrado lógico se sigue mostrando como autor. |
 | `fulfilled_at`, `broken_at`, `cancelled_at`, `cancellation_reason` | Cuándo se cumplió, se incumplió o se anuló, y el motivo de la anulación. |
 
-**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`):
+**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`). Lo decide la función `advisor_writes_commitments` de la empresa del cliente (ver «Funciones por empresa»):
 
 | Empresa del cliente | Escribe |
 |---|---|
-| SGX | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
-| SDC | La analista de cartera (`analista_cartera`). |
+| Con la función (SGX) | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
+| Sin la función (SDC) | La analista o el gerente de cartera (`analista_cartera`, `gerente_cartera`). |
 
-- Cualquier otro usuario que ve al cliente recibe `AuthorizationException`: `gerente_cartera`, `admin`, `superadmin`, `gerente_comercial`, la analista en SGX y el asesor en SDC no crean, editan ni anulan.
+- Cualquier otro usuario que ve al cliente recibe `AuthorizationException`: `admin`, `superadmin`, `gerente_comercial`, la analista y el gerente en SGX, y el asesor en SDC no crean, editan ni anulan.
 
 **Quién cambia el estado** (cumplir con `markFulfilled()`, abonar con `markPartiallyPaid()` e incumplir con `markBroken()`; `CommitmentWriteRule::authorizeStatus()`): quien escribe y, en las dos empresas, `analista_cartera` y `gerente_cartera`, que hacen el seguimiento de todos los compromisos, también de los que creó un asesor. Así la analista y el gerente marcan un compromiso de SGX sin poder cambiar su fecha, valor ni notas. El `superadmin` (separación de funciones), el `gerente_comercial`, el `admin` y el asesor en SDC reciben `AuthorizationException`.
 - Antes de la regla se revisa el alcance: un cliente (o el cliente de un compromiso) que no existe, está eliminado o está fuera del alcance del usuario en sus empresas (`Portfolio\ClientReach`, como en la bitácora) lanza `RecordNotFound`. Por eso un asesor que intenta escribir en un cliente de otro asesor recibe `RecordNotFound` y no `AuthorizationException`: para él ese cliente no existe (§6.2) y la respuesta no revela que el id existe. Sin sesión iniciada pasa lo mismo.
@@ -260,7 +260,7 @@ Sembrar `core.access` también garantiza que existan todos los roles, para que l
 | Permiso excluido | Por qué |
 |---|---|
 | `cartera.clients.start_on_mine` | Cambia un comportamiento por defecto, no da una capacidad: el superadmin abre la lista de clientes en «Toda la cartera». |
-| `cartera.commitments.write` | Separación de funciones: los compromisos los escribe quien cobra (la analista en SDC, el asesor en SGX). `CommitmentWriteRule` lo rechazaría igual; sin el permiso, las pantallas no le muestran botones que no puede usar. |
+| `cartera.commitments.write` | Separación de funciones: los compromisos los escribe quien cobra (la analista o el gerente en SDC, el asesor en SGX). `CommitmentWriteRule` lo rechazaría igual; sin el permiso, las pantallas no le muestran botones que no puede usar. |
 | `cartera.commitments.status` | Separación de funciones: el estado de los compromisos lo cambia quien cobra (la analista y el gerente de cartera, y quien los escribe). `CommitmentWriteRule::authorizeStatus()` lo rechazaría igual. |
 | `comisiones.approve` | Separación de funciones: el superadmin calcula y captura liquidaciones, así que aprobar le toca a otra persona. `comisiones:rol` tampoco le da un rol de comisiones. |
 - **Alcance.** Ve las dos empresas completas, sin filas en `company_user` (`CompanyAccess`), y todos sus clientes (`PortfolioScope`).

@@ -4,7 +4,9 @@ namespace App\Modules\Core\Application\Commitments;
 
 use App\Models\User;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
+use App\Modules\Core\Infrastructure\Companies\CompanyCatalog;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -12,13 +14,16 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Who writes the commitments of a client, by company (docs/arquitectura.md
- * §6.5; Part B, module 2, item 7).
+ * §6.5; Part B, module 2, item 7). The company feature
+ * advisor_writes_commitments decides (config core.companies.<CODE>.features).
  *
  * Writing (create, edit, cancel; authorize()):
  *
- * - SGX: the client's advisor, that is, a user with the asesor role linked
- *   to the SAP advisor (same company and code) the client has now;
- * - SDC: the portfolio analyst (analista_cartera).
+ * - with the feature (SGX): the client's advisor, that is, a user with the
+ *   asesor role linked to the SAP advisor (same company and code) the
+ *   client has now;
+ * - without it (SDC): the portfolio analyst or manager (analista_cartera,
+ *   gerente_cartera).
  *
  * Changing the status (fulfil, partially pay, break; authorizeStatus()):
  * the writer, and in both companies the portfolio analyst and manager, who
@@ -42,10 +47,9 @@ final class CommitmentWriteRule
             return $user;
         }
 
-        throw new AuthorizationException(match ($client->company) {
-            CompanyCode::SGX => 'In SGX only the advisor of the client writes its commitments.',
-            CompanyCode::SDC => 'In SDC only the portfolio analyst writes commitments.',
-        });
+        throw new AuthorizationException(self::advisorWrites($client->company)
+            ? 'Only the advisor of the client writes its commitments.'
+            : 'Only the portfolio analyst or manager writes these commitments.');
     }
 
     /**
@@ -60,10 +64,9 @@ final class CommitmentWriteRule
             return $user;
         }
 
-        throw new AuthorizationException(match ($client->company) {
-            CompanyCode::SGX => 'In SGX only the advisor of the client and the portfolio team change the status of its commitments.',
-            CompanyCode::SDC => 'In SDC only the portfolio team changes the status of commitments.',
-        });
+        throw new AuthorizationException(self::advisorWrites($client->company)
+            ? 'Only the advisor of the client and the portfolio team change the status of its commitments.'
+            : 'Only the portfolio team changes the status of these commitments.');
     }
 
     public function allowsStatus(User $user, ClientRecord $client): bool
@@ -77,7 +80,8 @@ final class CommitmentWriteRule
         $roles = $user->getRoleNames()->all();
 
         if (! self::advisorWrites($client->company)) {
-            return in_array(Role::PortfolioAnalyst->value, $roles, true);
+            return in_array(Role::PortfolioAnalyst->value, $roles, true)
+                || in_array(Role::PortfolioManager->value, $roles, true);
         }
 
         return in_array(Role::SalesAdvisor->value, $roles, true)
@@ -90,10 +94,10 @@ final class CommitmentWriteRule
 
     /**
      * Whether the client's advisor writes the commitments of $company (SGX);
-     * otherwise the portfolio analyst does (SDC).
+     * otherwise the portfolio analyst or manager does (SDC).
      */
     public static function advisorWrites(CompanyCode $company): bool
     {
-        return $company === CompanyCode::SGX;
+        return app(CompanyCatalog::class)->get($company)->has(CompanyFeature::AdvisorWritesCommitments);
     }
 }
