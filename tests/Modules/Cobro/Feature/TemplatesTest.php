@@ -39,6 +39,13 @@ it('opens the editor with the default texts of each company', function () {
         ->assertDontSee('María Paula Alvarez', false);
 });
 
+it('lists {dia_mes_cierre} among the placeholders of the editor', function () {
+    $this->actingAs($this->analyst)->get('/cobro/plantillas')
+        ->assertOk()
+        ->assertSeeText('{dia_mes_cierre}')
+        ->assertSeeText('Día y mes del corte de la cartera, sin el año, p. ej. 30 de noviembre');
+});
+
 it('forbids the editor to roles without cobro.manage', function (?Role $role) {
     $user = CobroUsers::create($role);
 
