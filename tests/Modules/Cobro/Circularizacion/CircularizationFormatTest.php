@@ -71,11 +71,13 @@ function cobroCircHeaders(string $html): array
     return array_map(fn (string $header): string => trim(html_entity_decode($header)), $matches[1]);
 }
 
-it('titles the mail with the cutoff date in words, as each company writes it', function (CompanyCode $company, string $subject) {
-    expect(cobroCircRender($company)->subject)->toBe($subject);
+it('titles the mail with the cutoff date in words, as each company writes it', function (CompanyCode $company, string $cutoff, string $subject) {
+    expect(cobroCircRender($company, cobroCircNotice($company, cutoff: $cutoff))->subject)->toBe($subject);
 })->with([
-    'Segurex' => [CompanyCode::SGX, 'Circularización de Cartera – Corte al 31 de octubre de 2026'],
-    'Derivados, with «del» before the year' => [CompanyCode::SDC, 'Circularización de Cartera – Corte al 31 de octubre del 2026'],
+    'Segurex, day and month of the close' => [CompanyCode::SGX, '2026-10-31', 'SGX-Circularización Cartera cierre al 31 de octubre'],
+    'Segurex, November close' => [CompanyCode::SGX, '2026-11-30', 'SGX-Circularización Cartera cierre al 30 de noviembre'],
+    'Segurex, December close' => [CompanyCode::SGX, '2026-12-31', 'SGX-Circularización Cartera cierre al 31 de diciembre'],
+    'Derivados, with «del» before the year' => [CompanyCode::SDC, '2026-10-31', 'Circularización de Cartera – Corte al 31 de octubre del 2026'],
 ]);
 
 it('writes a dash for the cutoff date when the snapshot has none', function () {
@@ -228,7 +230,7 @@ it('uses the brand frame, without a draft mark', function (CompanyCode $company)
 it('marks a test send in the subject and the body', function () {
     $mail = cobroCircRender(CompanyCode::SGX, test: true);
 
-    expect($mail->subject)->toBe('[Prueba] Circularización de Cartera – Corte al 31 de octubre de 2026')
+    expect($mail->subject)->toBe('[Prueba] SGX-Circularización Cartera cierre al 31 de octubre')
         ->and($mail->html)->toContain('data-banner="prueba"')
         ->and($mail->cc)->toBe([]);
 });

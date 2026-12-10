@@ -114,6 +114,7 @@ final class NoticeRenderer
             'fecha_corte' => $data->cutoffDate === null ? '—' : DateFormat::date($data->cutoffDate),
             'fecha_cierre' => $data->cutoffDate === null ? '—' : self::dateInWords($data->cutoffDate),
             'fecha_cierre_del' => $data->cutoffDate === null ? '—' : self::dateInWords($data->cutoffDate, yearJoiner: 'del'),
+            'dia_mes_cierre' => $data->cutoffDate === null ? '—' : self::dayAndMonthInWords($data->cutoffDate),
         ];
     }
 
@@ -125,9 +126,23 @@ final class NoticeRenderer
      */
     public static function dateInWords(CarbonImmutable $date, string $yearJoiner = 'de'): string
     {
-        $local = $date->setTimezone(config()->string('app.timezone'))->locale('es');
+        return self::dayAndMonthInWords($date)." {$yearJoiner} ".self::local($date)->year;
+    }
 
-        return "{$local->day} de {$local->monthName} {$yearJoiner} {$local->year}";
+    /**
+     * The day and month in Spanish words, month in lowercase and no year:
+     * "30 de noviembre". Same timezone as dateInWords().
+     */
+    public static function dayAndMonthInWords(CarbonImmutable $date): string
+    {
+        $local = self::local($date);
+
+        return "{$local->day} de {$local->monthName}";
+    }
+
+    private static function local(CarbonImmutable $date): CarbonImmutable
+    {
+        return $date->setTimezone(config()->string('app.timezone'))->locale('es');
     }
 
     /**

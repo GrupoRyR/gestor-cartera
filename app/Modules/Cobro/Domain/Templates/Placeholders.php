@@ -26,6 +26,7 @@ final class Placeholders
         'fecha_corte' => 'Fecha de corte de la cartera, DD/MM/AAAA',
         'fecha_cierre' => 'Fecha de corte de la cartera en letras, p. ej. 31 de mayo de 2026',
         'fecha_cierre_del' => 'Fecha de corte de la cartera en letras con «del», p. ej. 31 de mayo del 2026',
+        'dia_mes_cierre' => 'Día y mes del corte de la cartera, sin el año, p. ej. 30 de noviembre',
     ];
 
     /**
