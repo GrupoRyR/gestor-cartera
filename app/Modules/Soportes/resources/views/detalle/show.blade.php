@@ -9,7 +9,10 @@
     inline route (soportes.files.show), never in a frame: the app forbids
     framing (X-Frame-Options DENY, frame-ancestors 'none'). A reviewer who
     may still decide (ReceiptPolicy::review) gets the apply and reject
-    forms (soportes.apply, soportes.reject), which come back here.
+    forms (soportes.apply, soportes.reject), which come back here. A receipt
+    marked possible_duplicate_of shows reviewers (soportes.review) a warning
+    linking to the earlier receipt and, while they may still decide, a
+    one-step reject with the reason «Duplicado de #N».
 --}}
 @php
     $columns = [
@@ -19,6 +22,8 @@
         ['key' => 'days', 'label' => __('soportes::detalle.facturas.columnas.dias'), 'align' => 'end'],
         ['key' => 'balance', 'label' => __('soportes::detalle.facturas.columnas.saldo'), 'align' => 'end'],
     ];
+
+    $duplicateOf = auth()->user()?->can('soportes.review') ? $receipt->possible_duplicate_of : null;
 @endphp
 
 <x-layouts.app :title="$receipt->client_name">
@@ -29,6 +34,13 @@
     </x-ui.page-header>
 
     <div class="flex flex-col gap-6">
+        @if ($duplicateOf !== null)
+            <x-ui.alert tone="warning" :title="__('soportes::detalle.duplicado.titulo', ['id' => $duplicateOf])">
+                <p>{{ __('soportes::detalle.duplicado.texto') }}</p>
+                <a href="{{ route('soportes.show', $duplicateOf) }}" class="mt-2 inline-flex items-center gap-2 font-semibold text-brand-ink underline underline-offset-4">{{ __('soportes::detalle.duplicado.ver', ['id' => $duplicateOf]) }}</a>
+            </x-ui.alert>
+        @endif
+
         <div class="grid items-start gap-6 lg:grid-cols-2">
             <x-ui.card :title="__('soportes::detalle.datos.titulo')">
                 <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -96,6 +108,18 @@
                 @can('review', $receipt)
                     <div class="mt-6 flex flex-col gap-6 border-t border-line pt-6">
                         <p class="text-sm text-fg-muted">{{ __('soportes::revision.descripcion') }}</p>
+
+                        @if ($duplicateOf !== null)
+                            <form method="POST" action="{{ route('soportes.reject', $receipt) }}" aria-label="{{ __('soportes::revision.duplicado.titulo') }}" class="flex flex-col gap-2">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="motivo" value="{{ __('soportes::revision.duplicado.motivo', ['id' => $duplicateOf]) }}">
+                                <p class="text-sm text-fg-muted">{{ __('soportes::revision.duplicado.ayuda', ['id' => $duplicateOf]) }}</p>
+                                <div>
+                                    <x-ui.button type="submit" variant="danger" icon="close">{{ __('soportes::revision.duplicado.enviar') }}</x-ui.button>
+                                </div>
+                            </form>
+                        @endif
 
                         <form method="POST" action="{{ route('soportes.apply', $receipt) }}" aria-label="{{ __('soportes::revision.aplicar.titulo') }}" class="flex flex-col gap-4">
                             @csrf

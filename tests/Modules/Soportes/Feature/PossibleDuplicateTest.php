@@ -111,3 +111,56 @@ describe('marking on upload', function () {
             ->and($sameData->fresh()->possible_duplicate_of)->toBe($legacy->id);
     });
 });
+
+describe('the mark on screen', function () {
+    beforeEach(function () {
+        $this->original = duplicateUpload(file: 'a');
+        $this->duplicate = duplicateUpload(file: 'b');
+    });
+
+    it('shows reviewers the mark in the inbox, and not advisors', function () {
+        $mark = "Posible duplicado de #{$this->original->id}";
+
+        $this->actingAs(SoportesUsers::analyst())->get('/soportes')->assertOk()->assertSee($mark);
+        $this->actingAs($this->advisor)->get('/soportes')->assertOk()->assertDontSee('Posible duplicado');
+    });
+
+    it('shows reviewers the mark on the detail, with a link to the original and a one-step reject', function () {
+        $html = $this->actingAs(SoportesUsers::analyst())->get("/soportes/{$this->duplicate->id}")->assertOk()->getContent();
+
+        expect($html)->toContain("Posible duplicado de #{$this->original->id}")
+            ->and($html)->toContain('href="'.route('soportes.show', $this->original).'"')
+            ->and($html)->toMatch('/<input type="hidden" name="motivo" value="Duplicado de #'.$this->original->id.'">/')
+            ->and($html)->toContain('Rechazar por duplicado');
+
+        $original = $this->actingAs(SoportesUsers::analyst())->get("/soportes/{$this->original->id}")->getContent();
+
+        expect($original)->not->toContain('Posible duplicado')
+            ->and($original)->not->toContain('Rechazar por duplicado');
+    });
+
+    it('rejects the duplicate in one step with the reason Duplicado', function () {
+        $this->actingAs(SoportesUsers::analyst())
+            ->from(route('soportes.show', $this->duplicate))
+            ->patch(route('soportes.reject', $this->duplicate), ['motivo' => "Duplicado de #{$this->original->id}"])
+            ->assertRedirect(route('soportes.show', $this->duplicate));
+
+        $rejected = $this->duplicate->fresh();
+
+        expect($rejected->status)->toBe(ReceiptStatus::Rejected)
+            ->and($rejected->rejection_reason)->toBe("Duplicado de #{$this->original->id}");
+    });
+
+    it('gives the advisor no mark and no reject, and refuses their reject', function () {
+        $html = $this->actingAs($this->advisor)->get("/soportes/{$this->duplicate->id}")->assertOk()->getContent();
+
+        expect($html)->not->toContain('Posible duplicado')
+            ->and($html)->not->toContain('Rechazar por duplicado');
+
+        $this->actingAs($this->advisor)
+            ->patch(route('soportes.reject', $this->duplicate), ['motivo' => 'Duplicado'])
+            ->assertForbidden();
+
+        expect($this->duplicate->fresh()->status)->toBe(ReceiptStatus::Pending);
+    });
+});

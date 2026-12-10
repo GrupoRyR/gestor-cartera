@@ -69,6 +69,8 @@ The files are written first, then the receipt, its invoices and files are saved 
 
 A receipt is never refused as a duplicate (user decision): it is marked. On upload, `possible_duplicate_of` takes the lowest id among the receipts of the same company that are not `rechazado` and have one of its files (same `sha256`) or the same client, amount and payment date. Files without `sha256` never match by file, only by data.
 
+Only reviewers (`soportes.review`) see the mark, so an advisor never learns the ids of other advisors' receipts: «Posible duplicado de #N» under the client in the inbox, and on the detail a warning linking to receipt N. While they may still decide (`ReceiptPolicy::review`), the detail also offers «Rechazar por duplicado», which sends `soportes.reject` with the reason «Duplicado de #N» in one step (see «Review»).
+
 ### Screens
 
 Routes in `routes/web.php` (`auth` and `can:create` on `Receipt`, i.e. `soportes.upload`):
