@@ -46,6 +46,7 @@ return [
         'empezo' => 'Ese envío ya empezó; no se puede cancelar.',
         'paso' => 'La hora de ese envío ya pasó.',
         'cierra' => 'Ya no se puede cancelar ni reanudar: faltan menos de :minutos minutos para el envío.',
+        'no_guardado' => 'No se pudo guardar el cambio. Inténtalo de nuevo; el envío sigue como estaba.',
         'ya_cancelado' => 'Ese envío ya está cancelado.',
         'no_cancelado' => 'Ese envío no está cancelado.',
     ],

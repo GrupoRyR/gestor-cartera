@@ -8,7 +8,9 @@ use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\AuditLogger;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Throwable;
 
 /**
  * Cancels a company's weekly collection of one slot before it starts, and
@@ -18,6 +20,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * row. Both close CLOSES_MINUTES_BEFORE minutes before the slot: checking
  * and saving are not atomic with the scheduled run, so a cancel at 16:59:59
  * could otherwise be saved after the 17:00 run already looked for it.
+ * The row and its audit entry are saved in one transaction, so a
+ * failing audit log changes nothing.
  */
 final class SlotCancellations
 {
@@ -29,6 +33,7 @@ final class SlotCancellations
         private readonly RunPlanner $planner,
         private readonly RunDefinitions $definitions,
         private readonly AuditLogger $audit,
+        private readonly ConnectionInterface $database,
     ) {}
 
     /**
@@ -59,21 +64,22 @@ final class SlotCancellations
         }
 
         try {
-            $cancellation = SlotCancellation::query()->create([
-                'company' => $company,
-                'kind' => self::KIND,
-                'scheduled_for' => RunPlanner::slot($slot),
-                'reason' => mb_substr(trim($reason), 0, 500),
-                'cancelled_by' => $userId,
-            ]);
+            return $this->saving(fn (): SlotCancellation => $this->database->transaction(function () use ($company, $slot, $reason, $userId): SlotCancellation {
+                $cancellation = SlotCancellation::query()->create([
+                    'company' => $company,
+                    'kind' => self::KIND,
+                    'scheduled_for' => RunPlanner::slot($slot),
+                    'reason' => mb_substr(trim($reason), 0, 500),
+                    'cancelled_by' => $userId,
+                ]);
+                $this->record('cobro.weekly.slot_cancelled', $cancellation);
+
+                return $cancellation;
+            }));
         } catch (UniqueConstraintViolationException) {
             // Someone else cancelled it a moment ago.
             throw CannotChangeSlot::alreadyCancelled();
         }
-
-        $this->record('cobro.weekly.slot_cancelled', $cancellation);
-
-        return $cancellation;
     }
 
     /**
@@ -84,8 +90,36 @@ final class SlotCancellations
         $this->assertChangeable($company, $slot);
         $cancellation = $this->find(self::KIND, $company, $slot) ?? throw CannotChangeSlot::notCancelled();
 
-        $cancellation->delete();
-        $this->record('cobro.weekly.slot_resumed', $cancellation);
+        $this->saving(fn () => $this->database->transaction(function () use ($cancellation): void {
+            $cancellation->delete();
+            $this->record('cobro.weekly.slot_resumed', $cancellation);
+        }));
+    }
+
+    /**
+     * Runs $save (a transaction that writes the row and its audit entry).
+     * When it fails for any reason but a duplicate cancellation, nothing
+     * was saved: reports the error and tells the user so.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $save
+     * @return T
+     *
+     * @throws CannotChangeSlot
+     * @throws UniqueConstraintViolationException
+     */
+    private function saving(callable $save): mixed
+    {
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            report($e);
+
+            throw CannotChangeSlot::notSaved();
+        }
     }
 
     private function assertChangeable(CompanyCode $company, CarbonImmutable $slot): void
