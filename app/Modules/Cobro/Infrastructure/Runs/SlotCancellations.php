@@ -17,11 +17,16 @@ use Throwable;
  * resumes it. StartRunCommand skips a cancelled slot, scheduled or run by
  * hand. Each change is audited (cobro.weekly.slot_cancelled and
  * cobro.weekly.slot_resumed, with the reason), since resuming deletes the
- * row. The row and its audit entry are saved in one transaction, so a
+ * row. Both close CLOSES_MINUTES_BEFORE minutes before the slot: checking
+ * and saving are not atomic with the scheduled run, so a cancel at 16:59:59
+ * could otherwise be saved after the 17:00 run already looked for it.
+ * The row and its audit entry are saved in one transaction, so a
  * failing audit log changes nothing.
  */
 final class SlotCancellations
 {
+    public const int CLOSES_MINUTES_BEFORE = 2;
+
     private const RunKind KIND = RunKind::Weekly;
 
     public function __construct(
@@ -126,6 +131,19 @@ final class SlotCancellations
         if (RunPlanner::slot($slot)->lessThanOrEqualTo(CarbonImmutable::now())) {
             throw CannotChangeSlot::passed();
         }
+
+        if (! self::isOpen($slot, CarbonImmutable::now())) {
+            throw CannotChangeSlot::closing();
+        }
+    }
+
+    /**
+     * Whether $slot can still be cancelled or resumed at $now: until
+     * CLOSES_MINUTES_BEFORE minutes before it.
+     */
+    public static function isOpen(CarbonImmutable $slot, CarbonImmutable $now): bool
+    {
+        return $now->lessThan(RunPlanner::slot($slot)->subMinutes(self::CLOSES_MINUTES_BEFORE));
     }
 
     private function record(string $action, SlotCancellation $cancellation): void

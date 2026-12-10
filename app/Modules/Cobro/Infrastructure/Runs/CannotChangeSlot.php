@@ -25,6 +25,11 @@ final class CannotChangeSlot extends RuntimeException
         return new self((string) __('cobro::proximos.errores.paso'));
     }
 
+    public static function closing(): self
+    {
+        return new self((string) __('cobro::proximos.errores.cierra', ['minutos' => SlotCancellations::CLOSES_MINUTES_BEFORE]));
+    }
+
     public static function notSaved(): self
     {
         return new self((string) __('cobro::proximos.errores.no_guardado'));

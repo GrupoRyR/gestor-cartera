@@ -8,6 +8,7 @@ use App\Modules\Cobro\Console\StartRunCommand;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
 use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Cobro\Infrastructure\Runs\SlotCancellations;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Support\Calendar\ColombianHolidays;
 use App\Support\Formatting\DateFormat;
@@ -50,7 +51,7 @@ final class SendCircularizationCommand extends StartRunCommand
      * Starts the run of the companies whose closing snapshot arrived;
      * FAILURE when every company asked for was held back.
      */
-    public function handle(RunPlanner $planner): int
+    public function handle(RunPlanner $planner, SlotCancellations $cancellations): int
     {
         $definition = $this->definition();
         $companies = $this->requested($definition);
@@ -59,7 +60,7 @@ final class SendCircularizationCommand extends StartRunCommand
         $draftHold = ! $definition->sendsOnSchedule() && ! $this->sendDraft();
 
         if ($draftHold || $companies === null || $this->option('con-corte-actual')) {
-            return parent::handle($planner);
+            return parent::handle($planner, $cancellations);
         }
 
         $now = CarbonImmutable::now();
@@ -71,7 +72,7 @@ final class SendCircularizationCommand extends StartRunCommand
 
         $this->input->setOption('empresa', array_map(fn (CompanyCode $company): string => $company->value, $ready));
 
-        return parent::handle($planner);
+        return parent::handle($planner, $cancellations);
     }
 
     protected function definition(): RunDefinition

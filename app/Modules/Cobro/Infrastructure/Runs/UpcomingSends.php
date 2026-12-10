@@ -11,7 +11,10 @@ use Carbon\CarbonImmutable;
 /**
  * The weekly collection sends of the next DAYS days (today included) that
  * have not started yet, for the given companies of cobro.weekly.companies,
- * each with its cancellation if it has one. «Próximos envíos» lists them.
+ * each with its cancellation if it has one, and whether it is still open
+ * to cancel or resume (SlotCancellations::isOpen(): until 2 minutes
+ * before). «Próximos envíos» lists them, and only these can be cancelled
+ * or resumed from the screen.
  */
 final class UpcomingSends
 {
@@ -24,7 +27,7 @@ final class UpcomingSends
 
     /**
      * @param  list<CompanyCode>  $companies
-     * @return list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null}>
+     * @return list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null, open: bool}>
      */
     public function for(array $companies, CarbonImmutable $now): array
     {
@@ -49,7 +52,7 @@ final class UpcomingSends
                 $slot = $schedule->slotOn($day);
 
                 if ($slot->greaterThan($now) && ! $this->planner->hasStarted($definition, $company, $slot)) {
-                    $sends[] = ['company' => $company, 'slot' => $slot, 'cancellation' => null];
+                    $sends[] = ['company' => $company, 'slot' => $slot, 'cancellation' => null, 'open' => SlotCancellations::isOpen($slot, $now)];
                 }
             }
         }
@@ -60,8 +63,23 @@ final class UpcomingSends
     }
 
     /**
-     * @param  list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null}>  $sends
-     * @return list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null}>
+     * The send of $company at $slot (to the minute) when it is one of
+     * for([$company], $now); null otherwise.
+     */
+    public function find(CompanyCode $company, CarbonImmutable $slot, CarbonImmutable $now): ?CarbonImmutable
+    {
+        foreach ($this->for([$company], $now) as $send) {
+            if ($send['slot']->equalTo($slot->startOfMinute())) {
+                return $send['slot'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null, open: bool}>  $sends
+     * @return list<array{company: CompanyCode, slot: CarbonImmutable, cancellation: SlotCancellation|null, open: bool}>
      */
     private function withCancellations(array $sends): array
     {
