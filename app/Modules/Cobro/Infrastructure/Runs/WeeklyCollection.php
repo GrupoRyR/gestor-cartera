@@ -26,10 +26,10 @@ use Carbon\CarbonImmutable;
  * 4.1: on each company's days and time (config cobro.weekly.schedules:
  * Segurex on Tuesdays and Fridays, Derivados on Tuesdays and Thursdays,
  * at 17:00), each client with overdue invoices (daysOverdue > 0 in the
- * latest snapshot) gets the statement of its open invoices, the overdue ones highlighted,
- * with the company's editable template. The run's amount and invoice count are the
- * overdue ones. The mail copies (Cc) the company's CopyStore recipients;
- * a test send copies nobody.
+ * latest snapshot) gets the statement of its open invoices, the overdue
+ * ones highlighted, with the company's editable template. The run's
+ * amount and invoice count are the overdue ones. The mail copies (Cc) the
+ * company's CopyStore recipients; a test send copies nobody.
  *
  * A client in legal collection (ClientStatus::Legal) is never mailed: it
  * stays in the run as excluded, with the reason, like the exclusion list.
