@@ -5,6 +5,7 @@ use App\Modules\Core\Application\Commitments\RemainingBalanceNotice;
 use App\Modules\Core\Contracts\Data\NewCommitment;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use App\Modules\Core\Infrastructure\Persistence\CommitmentRecord;
@@ -12,6 +13,7 @@ use App\Modules\Core\Infrastructure\Persistence\NoticeRecord;
 use Illuminate\Support\Facades\DB;
 use Tests\Modules\Core\Support\CarteraRecords;
 use Tests\Modules\Core\Support\CommitmentRecords;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\TeamUsers;
 
 /*
@@ -142,6 +144,16 @@ it('falls back to the SDC portfolio analysts without a gestor', function () {
     payPartOfCommitment($this->granos, $this->people['miguel']);
 
     expect(remainingNoticeRecipients())->toBe([$this->people['mariaPaula']->id, $sdcAnalyst->id]);
+});
+
+it('leaves the advisor out where advisors write commitments but have no portal', function () {
+    // advisor_writes_commitments without advisor_portal: the advisor sees no
+    // client there, so the portfolio team takes the balance, as in SDC.
+    CompanyFeatures::turn(CompanyCode::SGX, CompanyFeature::AdvisorPortal, false);
+
+    payPartOfCommitment($this->agro, $this->people['miguel']);
+
+    expect(remainingNoticeRecipients())->toBe([$this->people['mariaPaula']->id]);
 });
 
 it('sends nothing when nobody can take the balance', function () {
