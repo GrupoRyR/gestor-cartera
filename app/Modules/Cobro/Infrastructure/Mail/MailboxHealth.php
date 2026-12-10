@@ -2,6 +2,7 @@
 
 namespace App\Modules\Cobro\Infrastructure\Mail;
 
+use App\Modules\Cobro\Infrastructure\Graph\GraphRequestFailed;
 use App\Modules\Cobro\Infrastructure\Persistence\MailboxCursor;
 use App\Modules\Core\Contracts\Data\Company;
 use Carbon\CarbonImmutable;
@@ -64,6 +65,16 @@ final readonly class MailboxHealth
     {
         return $this->syncedAt !== null
             && $this->syncedAt->lessThan(CarbonImmutable::now()->subMinutes(self::STALE_AFTER_MINUTES));
+    }
+
+    /**
+     * Whether the last read failed because Graph has no credential for
+     * the company; its message names server variables, so the page says it
+     * in plain words instead.
+     */
+    public function notConfigured(): bool
+    {
+        return $this->error !== null && str_starts_with($this->error, GraphRequestFailed::NOT_CONFIGURED_MESSAGE);
     }
 
     public function healthy(): bool
