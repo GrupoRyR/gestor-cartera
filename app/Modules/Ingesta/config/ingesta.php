@@ -46,9 +46,9 @@ return [
     // Companies whose robot (later Bases SAP reader) cartera load is watched
     // after each slot (ingesta:vigilar-carga) and checked at the deadline: the
     // history warns, and ingesta:verificar-carga mails, when it is missing.
-    // Only SGX: the robot reads the SEGUREX HANA schema only, and SDC loads
-    // its cartera by manual Excel until its SAP schema is configured.
-    'watch_companies' => ['SGX'],
+    // Both companies: the robot loads the cartera of SGX and SDC (SDC since
+    // 2026-12-10); a manual Excel stays the backup of either.
+    'watch_companies' => ['SGX', 'SDC'],
 
     // Who brings the watched loads, for the text of the missing-load alert:
     // "robot" now, "bases_sap" once the Bases SAP reader replaces it.
