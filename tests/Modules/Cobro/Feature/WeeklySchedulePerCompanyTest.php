@@ -104,6 +104,20 @@ it('uses the days of Segurex for a company without days', function () {
         ->toBe('2026-10-23 16:30');
 });
 
+it('falls back to Tuesdays and Fridays at 17:00 when Segurex has no days either', function () {
+    config(['cobro.weekly.schedules' => [
+        'SGX' => ['days' => []],
+        'SDC' => ['days' => []],
+    ]]);
+
+    $events = weeklyEvents();
+
+    expect($events['SGX']->expression)->toBe('0 17 * * 2,5')
+        ->and($events['SDC']->expression)->toBe('0 17 * * 2,5')
+        ->and(app(RunDefinitions::class)->for(RunKind::Weekly)->nextRunAt(CompanyCode::SDC, CarbonImmutable::parse('2026-10-21 10:00', 'America/Bogota'))->format('Y-m-d H:i'))
+        ->toBe('2026-10-23 17:00');
+});
+
 it('runs each company at its own time', function () {
     config(['cobro.weekly.schedules.SDC' => ['days' => [2, 4], 'time' => '16:30']]);
     $this->travelTo(CarbonImmutable::parse('2026-10-22 16:30:00', 'America/Bogota'));

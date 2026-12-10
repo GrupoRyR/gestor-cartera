@@ -69,18 +69,25 @@ final class WeeklyCollection implements RunDefinition
     /**
      * When $company's weekly collection runs (config
      * cobro.weekly.schedules.<CODE>); Segurex's days or time when the
-     * company has none, so an empty list never reaches the scheduler.
+     * company has none, and Tuesdays and Fridays at 17:00 when Segurex has
+     * none either, so an empty list never reaches the scheduler.
      */
     public static function schedule(CompanyCode $company): WeeklySchedule
     {
-        $segurex = (array) config('cobro.weekly.schedules.SGX', []) + ['days' => [2, 5], 'time' => '17:00'];
+        $segurex = (array) config('cobro.weekly.schedules.SGX', []);
         $own = (array) config("cobro.weekly.schedules.{$company->value}", []);
-        $days = array_values(array_map('intval', (array) ($own['days'] ?? [])));
+        $days = self::days($own) ?: self::days($segurex) ?: [2, 5];
 
-        return new WeeklySchedule(
-            $days !== [] ? $days : array_values(array_map('intval', (array) $segurex['days'])),
-            (string) ($own['time'] ?? $segurex['time']),
-        );
+        return new WeeklySchedule($days, (string) ($own['time'] ?? $segurex['time'] ?? '17:00'));
+    }
+
+    /**
+     * @param  array<mixed>  $schedule
+     * @return list<int>
+     */
+    private static function days(array $schedule): array
+    {
+        return array_values(array_map('intval', (array) ($schedule['days'] ?? [])));
     }
 
     public function sendsOnSchedule(): bool
