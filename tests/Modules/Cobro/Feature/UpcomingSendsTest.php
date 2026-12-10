@@ -153,6 +153,12 @@ it('drops a send that already started, and refuses to cancel it from an old page
         ->assertSessionHasErrors(['fecha' => 'Ese envío no está entre los próximos 14 días de tus empresas.']);
 
     expect(SlotCancellation::query()->exists())->toBeFalse();
+
+    // The page says so, since "fecha" is a hidden field.
+    $this->actingAs($this->analyst)->from('/cobro/lotes')->followingRedirects()
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Tarde'])
+        ->assertOk()
+        ->assertSeeText('Ese envío no está entre los próximos 14 días de tus empresas.');
 });
 
 it('says why a send can no longer be cancelled when someone else cancelled it first', function () {

@@ -22,6 +22,11 @@
 @endphp
 
 <x-ui.card :title="__('cobro::proximos.titulo')" :description="__('cobro::proximos.descripcion')">
+    {{-- A send that left the list while the page was open (it started, or its hour passed). --}}
+    @error('fecha')
+        <x-ui.alert tone="danger" class="mb-4">{{ $message }}</x-ui.alert>
+    @enderror
+
     @if ($sends === [])
         <p class="text-sm text-fg-muted">{{ __('cobro::proximos.vacio') }}</p>
     @else
