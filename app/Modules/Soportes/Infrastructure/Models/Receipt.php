@@ -8,6 +8,7 @@ use App\Modules\Soportes\Database\Factories\ReceiptFactory;
 use App\Modules\Soportes\Domain\PaymentMethod;
 use App\Modules\Soportes\Domain\ReceiptStatus;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -114,18 +115,6 @@ final class Receipt extends Model
     }
 
     /**
-     * The id of the earlier receipt this one may duplicate, while that
-     * receipt is not rejected: once it is, the mark no longer holds. Load
-     * possibleDuplicate first to avoid one query per receipt.
-     */
-    public function standingDuplicateOf(): ?int
-    {
-        $original = $this->possibleDuplicate;
-
-        return $original === null || $original->status === ReceiptStatus::Rejected ? null : $original->id;
-    }
-
-    /**
      * Users are soft-deleted; the receipt still names who uploaded it.
      *
      * @return BelongsTo<User, $this>
@@ -151,6 +140,27 @@ final class Receipt extends Model
     public function scopePending(Builder $query): void
     {
         $query->where('status', ReceiptStatus::Pending->value);
+    }
+
+    /**
+     * Receipts of the company, not rejected, that may be the same payment:
+     * one of these files (sha256), or the same client, amount and payment
+     * date. The date is compared as the date cast stores it, never through
+     * DATE(), so the (company, client_id, paid_at) index serves it.
+     *
+     * @param  Builder<self>  $query
+     * @param  list<string>  $hashes
+     */
+    public function scopeMatching(Builder $query, CompanyCode $company, int $clientId, string $amount, CarbonInterface $paidAt, array $hashes): void
+    {
+        $query->where('company', $company->value)
+            ->where('status', '!=', ReceiptStatus::Rejected->value)
+            ->where(fn (Builder $match) => $match
+                ->whereHas('files', fn (Builder $files) => $files->whereIn('sha256', $hashes))
+                ->orWhere(fn (Builder $same) => $same
+                    ->where('client_id', $clientId)
+                    ->where('amount', $amount)
+                    ->where('paid_at', $this->fromDateTime($paidAt->format('Y-m-d')))));
     }
 
     /**

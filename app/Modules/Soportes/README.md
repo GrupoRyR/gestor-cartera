@@ -67,9 +67,11 @@ The files are written first, then the receipt, its invoices and files are saved 
 
 ### Possible duplicates
 
-A receipt is never refused as a duplicate (user decision): it is marked. On upload, `possible_duplicate_of` takes the lowest id among the receipts of the same company that are not `rechazado` and have one of its files (same `sha256`) or the same client, amount and payment date. Files without `sha256` never match by file, only by data.
+A receipt is never refused as a duplicate (user decision): it is marked. On upload, `possible_duplicate_of` takes the lowest id among the receipts of the same company that are not `rechazado` and have one of its files (same `sha256`) or the same client, amount and payment date. Files without `sha256` never match by file, only by data. The rule lives in the `Receipt::matching()` scope; it compares `paid_at` with the value the `date` cast stores, never through `DATE()`, so the `(company, client_id, paid_at)` index serves it.
 
-Only reviewers (`soportes.review`) see the mark, so an advisor never learns the ids of other advisors' receipts: «Posible duplicado de #N» under the client in the inbox, and on the detail a warning linking to receipt N. While they may still decide (`ReceiptPolicy::review`), the detail also offers «Rechazar por duplicado», which sends `soportes.reject` with the reason «Duplicado de #N» in one step (see «Review»). The mark goes once receipt N is rejected (`Receipt::standingDuplicateOf()`), so a valid receipt is not rejected as the duplicate of a rejected one.
+Only reviewers (`soportes.review`) see the mark, so an advisor never learns the ids of other advisors' receipts: «Posible duplicado de #N» under the client in the inbox, and on the detail a warning linking to receipt N. While they may still decide (`ReceiptPolicy::review`), the detail also offers «Rechazar por duplicado» after the apply form. It is final, so it first opens a confirmation dialog; confirming sends `soportes.reject` with the reason «Duplicado de #N» (see «Review»).
+
+The stored mark is never rewritten. When receipt N is rejected, the screens show instead the lowest earlier receipt that still matches and is not rejected, or no mark when none is left (`StandingDuplicates`), so a valid receipt is not rejected as the duplicate of a rejected one. For a whole inbox page this takes at most two queries: the files of the receipts whose mark went stale, then one `UNION ALL` of their matches.
 
 ### Screens
 
