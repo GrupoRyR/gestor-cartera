@@ -20,6 +20,7 @@ return [
         'fallo' => 'No se pudo leer el buzón de :empresa (:buzon).',
         'ultima_correcta' => 'Última lectura correcta: :fecha. Mientras falle, las respuestas y los rebotes nuevos no llegan a la app. Detalle:',
         'sin_lectura_correcta' => 'Nunca se ha leído bien. Detalle:',
+        'sin_configurar' => 'La conexión con Microsoft 365 no está configurada para esta empresa. Pide que revisen la configuración del servidor.',
     ],
 
     'tabla' => 'Envíos de cobro',

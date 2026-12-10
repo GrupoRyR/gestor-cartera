@@ -46,7 +46,11 @@
                     @if ($health->error !== null)
                         <x-ui.alert tone="warning" :title="__('cobro::lotes.buzones.fallo', $names)">
                             <p>{{ $health->syncedAt === null ? __('cobro::lotes.buzones.sin_lectura_correcta') : __('cobro::lotes.buzones.ultima_correcta', ['fecha' => DateFormat::dateTime($health->syncedAt)]) }}</p>
-                            <p class="mt-1 break-words font-mono text-sm">{{ $health->error }}</p>
+                            @if ($health->notConfigured())
+                                <p class="mt-1">{{ __('cobro::lotes.buzones.sin_configurar') }}</p>
+                            @else
+                                <p class="mt-1 break-words font-mono text-sm">{{ $health->error }}</p>
+                            @endif
                         </x-ui.alert>
                     @elseif ($health->stale())
                         <x-ui.alert tone="warning">{{ __('cobro::lotes.buzones.detenido', [...$names, 'fecha' => DateFormat::dateTime($health->syncedAt)]) }}</x-ui.alert>
