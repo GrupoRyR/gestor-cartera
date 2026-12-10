@@ -6,8 +6,10 @@
 // becomes GET /asesores named asesores.inicio.
 //
 // Everything needs a signed-in user with asesores.view (advisors and sales
-// managers). What each of them sees is decided by Core's portfolio scope
-// behind CarteraRepository, never by a parameter of the URL.
+// managers), and a company in view with the advisor portal
+// (company.feature:advisor_portal): with Soluciones y Derivados alone the
+// pages answer 404. What each of them sees is decided by Core's portfolio
+// scope behind CarteraRepository, never by a parameter of the URL.
 
 use App\Modules\Asesores\Http\Controllers\AgendaController;
 use App\Modules\Asesores\Http\Controllers\ClientController;
@@ -20,7 +22,7 @@ use App\Modules\Asesores\Http\Controllers\StatementController;
 use App\Modules\Asesores\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'can:asesores.view'])->group(function () {
+Route::middleware(['auth', 'company.feature:advisor_portal', 'can:asesores.view'])->group(function () {
     Route::get('/', DashboardController::class)->name('inicio');
 
     // The downloads (both Excel files and the PDF) take 10 a minute per user:

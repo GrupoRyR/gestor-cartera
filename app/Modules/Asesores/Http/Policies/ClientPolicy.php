@@ -3,6 +3,7 @@
 namespace App\Modules\Asesores\Http\Policies;
 
 use App\Models\User;
+use App\Modules\Asesores\Application\Commitments\AdvisorCommitments;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientDetail;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
@@ -36,7 +37,7 @@ final readonly class ClientPolicy
     {
         return $this->view($user, $client)
             && $user->can('asesores.manage')
-            && in_array($client->summary->company->value, (array) config('asesores.commitment_companies'), true)
+            && AdvisorCommitments::in($this->current->of($client->summary->company))
             && $client->summary->advisor?->userId === $user->getKey();
     }
 

@@ -2,15 +2,18 @@
 
 namespace App\Modules\Asesores\Providers;
 
+use App\Models\User;
 use App\Modules\Asesores\Application\Commitments\RemainingBalanceLink;
 use App\Modules\Asesores\Http\Policies\ClientPolicy;
 use App\Modules\Asesores\Http\Policies\CommitmentPolicy;
 use App\Modules\Core\Contracts\AvisoService;
 use App\Modules\Core\Contracts\CompromisoService;
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\ClientDetail;
 use App\Modules\Core\Contracts\Data\Commitment;
 use App\Modules\Core\Contracts\Data\CommitmentQuery;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Support\Modules\ModuleServiceProvider;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavRegistry;
@@ -34,8 +37,26 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class AsesoresServiceProvider extends ModuleServiceProvider
 {
+    /**
+     * Prefix of the abilities the menu entries check: the permission, and a
+     * company in view with the advisor portal. Soluciones y Derivados has
+     * none, so with it alone the entries are gone and the routes answer 404
+     * (company.feature:advisor_portal).
+     */
+    private const string MENU = 'menu:';
+
+    /**
+     * The permissions the menu entries check.
+     */
+    private const array MENU_PERMISSIONS = ['asesores.view', 'asesores.team'];
+
     protected function bootModule(): void
     {
+        foreach (self::MENU_PERMISSIONS as $permission) {
+            Gate::define(self::MENU.$permission, fn (User $user): bool => $user->can($permission)
+                && ! CompanyFeature::AdvisorPortal->isOffIn($this->app->make(CurrentCompany::class)->scope()));
+        }
+
         // The contract data objects are not Eloquent models, so the policies
         // are registered by hand.
         Gate::policy(ClientDetail::class, ClientPolicy::class);
@@ -71,7 +92,7 @@ final class AsesoresServiceProvider extends ModuleServiceProvider
                 label: __('asesores::comun.nav.resumen'),
                 route: 'asesores.inicio',
                 icon: 'dashboard',
-                permission: 'asesores.view',
+                permission: self::MENU.'asesores.view',
                 group: $group,
                 order: 10,
                 mobile: true,
@@ -81,7 +102,7 @@ final class AsesoresServiceProvider extends ModuleServiceProvider
                 label: __('asesores::comun.nav.clientes'),
                 route: 'asesores.clientes.index',
                 icon: 'users',
-                permission: 'asesores.view',
+                permission: self::MENU.'asesores.view',
                 group: $group,
                 order: 20,
                 mobile: true,
@@ -92,7 +113,7 @@ final class AsesoresServiceProvider extends ModuleServiceProvider
                 label: __('asesores::comun.nav.agenda'),
                 route: 'asesores.agenda',
                 icon: 'calendar',
-                permission: 'asesores.view',
+                permission: self::MENU.'asesores.view',
                 group: $group,
                 order: 30,
                 mobile: true,
@@ -106,7 +127,7 @@ final class AsesoresServiceProvider extends ModuleServiceProvider
                 label: __('asesores::comun.nav.historico'),
                 route: 'asesores.historico',
                 icon: 'history',
-                permission: 'asesores.view',
+                permission: self::MENU.'asesores.view',
                 group: $group,
                 order: 40,
             ),
@@ -115,7 +136,7 @@ final class AsesoresServiceProvider extends ModuleServiceProvider
                 label: __('asesores::comun.nav.equipo'),
                 route: 'asesores.equipo.index',
                 icon: 'company',
-                permission: 'asesores.team',
+                permission: self::MENU.'asesores.team',
                 group: $group,
                 order: 50,
                 mobile: true,

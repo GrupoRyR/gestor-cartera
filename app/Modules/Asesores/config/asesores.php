@@ -4,12 +4,6 @@
 // read them with config('asesores.<setting>'). Only this file calls env().
 return [
 
-    // Companies whose payment commitments are written by the advisor. In SDC
-    // the portfolio analyst writes them (Part B, module 2, item 7). Core's
-    // CompromisoService is the authority; this list only decides what the
-    // screens offer.
-    'commitment_companies' => ['SGX'],
-
     // A receivables cutoff older than this many days shows a warning: the
     // robot should publish every working day.
     'stale_after_days' => 2,

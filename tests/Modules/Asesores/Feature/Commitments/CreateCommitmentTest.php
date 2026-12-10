@@ -3,6 +3,7 @@
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\CompanyFeature;
 use App\Modules\Core\Contracts\Enums\Role;
 use App\Modules\Core\Infrastructure\Persistence\ClientRecord;
 use App\Modules\Core\Infrastructure\Persistence\CommitmentRecord;
@@ -10,6 +11,7 @@ use App\Support\Formatting\Money;
 use Carbon\CarbonImmutable;
 use Tests\Modules\Asesores\Support\AdvisorWorld;
 use Tests\Modules\Asesores\Support\Page;
+use Tests\Modules\Core\Support\CompanyFeatures;
 use Tests\Modules\Core\Support\CoreUsers;
 use Tests\Modules\Core\Support\TeamUsers;
 
@@ -134,11 +136,38 @@ it('does not let sales managers, analysts or guests write', function () {
 });
 
 it('does not let an advisor write in SDC, where the analyst does', function () {
+    // AdvisorWorld opens the SDC portal; its commitments stay with the portfolio team.
     $user = CoreUsers::create(Role::SalesAdvisor, CompanyCode::SDC);
     TeamUsers::advisor(CompanyCode::SDC, 61, 'Nora Nieto', $user);
     $client = $this->world->client('Cliente SDC de Nora', CompanyCode::SDC, 61, [['400000.00', 5]]);
 
     $this->actingAs($user)->post(route('asesores.compromisos.store', $client->id), $this->valid)->assertForbidden();
+
+    expect(commitmentCount())->toBe(0);
+});
+
+it('lets an advisor write in a company with the portal where advisors write commitments', function () {
+    CompanyFeatures::turn(CompanyCode::SDC, CompanyFeature::AdvisorWritesCommitments, true);
+    $user = CoreUsers::create(Role::SalesAdvisor, CompanyCode::SDC);
+    TeamUsers::advisor(CompanyCode::SDC, 61, 'Nora Nieto', $user);
+    $client = $this->world->client('Cliente SDC de Nora', CompanyCode::SDC, 61, [['400000.00', 5]]);
+    $file = route('asesores.clientes.show', $client->id);
+
+    expect(Page::html($this->actingAs($user)->withSession(['core.company' => 'SDC'])->get($file))->count('//*[@data-modal-open="nuevo-compromiso"]'))->toBe(1);
+
+    $this->post(route('asesores.compromisos.store', $client->id), $this->valid)->assertRedirect($file);
+
+    expect(commitmentCount())->toBe(1);
+});
+
+it('offers no commitment where the company has the portal but advisors do not write them', function () {
+    CompanyFeatures::turn(CompanyCode::SGX, CompanyFeature::AdvisorWritesCommitments, false);
+
+    $file = $this->actingAs($this->world->ana)->get($this->fileUrl)->assertOk();
+
+    expect(Page::html($file)->count('//*[@data-modal-open="nuevo-compromiso"]'))->toBe(0);
+
+    $this->post($this->storeUrl, $this->valid)->assertForbidden();
 
     expect(commitmentCount())->toBe(0);
 });

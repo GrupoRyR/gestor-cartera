@@ -3,6 +3,8 @@
 namespace App\Modules\Asesores\Http\Policies;
 
 use App\Models\User;
+use App\Modules\Asesores\Application\Commitments\AdvisorCommitments;
+use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\Commitment;
 use App\Modules\Core\Contracts\Enums\CommitmentStatus;
 
@@ -13,9 +15,11 @@ use App\Modules\Core\Contracts\Enums\CommitmentStatus;
  */
 final readonly class CommitmentPolicy
 {
+    public function __construct(private CurrentCompany $current) {}
+
     /**
      * Write commitments at all: the permission, in a company where advisors
-     * write them. The status is left to Core, so a double click on "fulfil"
+     * write them (AdvisorCommitments). The status is left to Core, so a double click on "fulfil"
      * gets a clear message instead of a 403.
      */
     public function manage(User $user, Commitment $commitment): bool
@@ -59,7 +63,7 @@ final readonly class CommitmentPolicy
     private function writes(User $user, Commitment $commitment): bool
     {
         return $user->can('asesores.manage')
-            && in_array($commitment->company->value, (array) config('asesores.commitment_companies'), true);
+            && AdvisorCommitments::in($this->current->of($commitment->company));
     }
 
     private function isOpen(Commitment $commitment): bool
