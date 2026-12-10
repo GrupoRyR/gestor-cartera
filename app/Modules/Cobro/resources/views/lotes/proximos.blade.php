@@ -6,7 +6,10 @@
     next 14 days (UpcomingSends::for()). $sends: list of
     {company: CompanyCode, slot: CarbonImmutable, cancellation: ?SlotCancellation};
     $isGroup: shows each send's company. A cancelled send shows who
-    cancelled it, when and why.
+    cancelled it, when and why. With cobro.runs.cancel each send
+    has «Cancelar envío» (a dialog that asks for the reason) or, once
+    cancelled, «Reanudar». After a failed cancel the same dialog opens again
+    with the error.
 --}}
 @php
     $columns = [
@@ -14,6 +17,7 @@
         ...($isGroup ? [['key' => 'company', 'label' => __('cobro::proximos.columnas.empresa')]] : []),
         ['key' => 'status', 'label' => __('cobro::proximos.columnas.estado')],
         ['key' => 'detail', 'label' => __('cobro::proximos.columnas.detalle')],
+        ['key' => 'actions', 'label' => __('cobro::proximos.columnas.acciones'), 'align' => 'end'],
     ];
 @endphp
 
@@ -25,6 +29,8 @@
             @foreach ($sends as $send)
                 @php
                     $local = $send['slot']->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m-d H:i');
+                    $modal = 'cancelar-envio-'.$send['company']->value.'-'.$send['slot']->format('YmdHi');
+                    $names = ['empresa' => $send['company']->label(), 'fecha' => DateFormat::dateTime($send['slot'])];
                     $cancellation = $send['cancellation'];
                 @endphp
                 <tr data-upcoming="{{ $send['company']->value }}-{{ $local }}">
@@ -44,8 +50,46 @@
                             ]) }}
                         @endif
                     </td>
+                    <td data-align="end">
+                        @can('cobro.runs.cancel')
+                            @if ($cancellation === null)
+                                <x-ui.button variant="ghost" icon="close" data-modal-open="{{ $modal }}">{{ __('cobro::proximos.cancelar.boton') }}<span data-visually-hidden> {{ __('cobro::proximos.cancelar.de', $names) }}</span></x-ui.button>
+                            @else
+                                <form method="POST" action="{{ route('cobro.lotes.proximos.resume') }}">
+                                    @csrf
+                                    <input type="hidden" name="empresa" value="{{ $send['company']->value }}">
+                                    <input type="hidden" name="fecha" value="{{ $local }}">
+                                    <x-ui.button type="submit" variant="ghost" icon="check">{{ __('cobro::proximos.reanudar') }}<span data-visually-hidden> {{ __('cobro::proximos.cancelar.de', $names) }}</span></x-ui.button>
+                                </form>
+                            @endif
+                        @endcan
+                    </td>
                 </tr>
             @endforeach
         </x-ui.table>
+
+        @can('cobro.runs.cancel')
+            @foreach ($sends as $send)
+                @continue($send['cancellation'] !== null)
+                @php
+                    $local = $send['slot']->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m-d H:i');
+                    $modal = 'cancelar-envio-'.$send['company']->value.'-'.$send['slot']->format('YmdHi');
+                    $reopen = $errors->has('motivo') && old('empresa') === $send['company']->value && old('fecha') === $local;
+                @endphp
+                <x-ui.modal :id="$modal" :title="__('cobro::proximos.cancelar.titulo')" :open="$reopen">
+                    <form id="{{ $modal }}-form" method="POST" action="{{ route('cobro.lotes.proximos.cancel') }}" class="flex flex-col gap-4">
+                        @csrf
+                        <input type="hidden" name="empresa" value="{{ $send['company']->value }}">
+                        <input type="hidden" name="fecha" value="{{ $local }}">
+                        <p>{{ __('cobro::proximos.cancelar.texto', ['empresa' => $send['company']->label(), 'fecha' => DateFormat::dateTime($send['slot'])]) }}</p>
+                        <x-ui.input name="motivo" :id="$modal.'-motivo'" :label="__('cobro::proximos.cancelar.motivo')" :hint="__('cobro::proximos.cancelar.motivo_ayuda')" :required="true" maxlength="500" />
+                    </form>
+                    <x-slot:footer>
+                        <x-ui.button variant="secondary" data-modal-close>{{ __('cobro::proximos.cancelar.volver') }}</x-ui.button>
+                        <x-ui.button type="submit" variant="danger" :form="$modal.'-form'" icon="close">{{ __('cobro::proximos.cancelar.confirmar') }}</x-ui.button>
+                    </x-slot:footer>
+                </x-ui.modal>
+            @endforeach
+        @endcan
     @endif
 </x-ui.card>

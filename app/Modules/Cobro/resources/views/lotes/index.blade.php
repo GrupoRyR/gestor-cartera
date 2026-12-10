@@ -8,7 +8,8 @@
     reported ItemStatus; $kind: the ?RunKind filter (?tipo=); $isGroup:
     shows each run's company; $mailboxes: list of MailboxHealth, one per
     company inbox, shown above the runs; $upcoming: null, or the list of
-    UpcomingSends::for() shown as «Próximos envíos».
+    UpcomingSends::for() shown as «Próximos envíos», each send with
+    «Cancelar envío» or «Reanudar» for cobro.runs.cancel.
 --}}
 @php
     $tabs = [

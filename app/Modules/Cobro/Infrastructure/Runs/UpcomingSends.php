@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
 /**
  * The weekly collection sends of the next DAYS days (today included) that
  * have not started yet, for the given companies of cobro.weekly.companies,
- * each with its cancellation if it has one. «Próximos envíos» lists them.
+ * each with its cancellation if it has one. «Próximos envíos» lists them,
+ * and only these can be cancelled or resumed from the screen.
  */
 final class UpcomingSends
 {
@@ -57,6 +58,21 @@ final class UpcomingSends
         usort($sends, fn (array $a, array $b): int => [$a['slot'], $a['company']->value] <=> [$b['slot'], $b['company']->value]);
 
         return $this->withCancellations($sends);
+    }
+
+    /**
+     * The send of $company at $slot (to the minute) when it is one of
+     * for([$company], $now); null otherwise.
+     */
+    public function find(CompanyCode $company, CarbonImmutable $slot, CarbonImmutable $now): ?CarbonImmutable
+    {
+        foreach ($this->for([$company], $now) as $send) {
+            if ($send['slot']->equalTo($slot->startOfMinute())) {
+                return $send['slot'];
+            }
+        }
+
+        return null;
     }
 
     /**

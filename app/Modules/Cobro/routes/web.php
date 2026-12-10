@@ -11,6 +11,7 @@ use App\Modules\Cobro\Http\Controllers\RunPreviewController;
 use App\Modules\Cobro\Http\Controllers\RunReportController;
 use App\Modules\Cobro\Http\Controllers\SignatureController;
 use App\Modules\Cobro\Http\Controllers\TemplateController;
+use App\Modules\Cobro\Http\Controllers\UpcomingSendController;
 use Illuminate\Support\Facades\Route;
 
 // Cobro web routes. CobroServiceProvider adds the "web" middleware,
@@ -53,6 +54,13 @@ Route::middleware(['auth', 'can:cobro.replies'])->prefix('respuestas')->name('re
 Route::middleware(['auth', 'can:cobro.view'])->prefix('lotes')->name('lotes.')->group(function () {
     Route::get('/', [RunReportController::class, 'index'])->name('index');
     Route::get('{run}', [RunReportController::class, 'show'])->whereNumber('run')->name('show');
+});
+
+// «Próximos envíos» on the delivery report: cancel or resume a day's
+// weekly collection before it starts.
+Route::middleware(['auth', 'can:cobro.runs.cancel', 'throttle:30,1'])->prefix('lotes/proximos')->name('lotes.proximos.')->group(function () {
+    Route::post('cancelar', [UpcomingSendController::class, 'cancel'])->name('cancel');
+    Route::post('reanudar', [UpcomingSendController::class, 'resume'])->name('resume');
 });
 
 // Collection report: every weekly collection and circularization mail,

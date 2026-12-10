@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Cobro\Database\Seeders\CobroPermissionSeeder;
+use App\Modules\Cobro\Infrastructure\Persistence\SlotCancellation;
 use App\Modules\Cobro\Infrastructure\Runs\SlotCancellations;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
@@ -14,7 +15,8 @@ use Tests\Modules\Cobro\Support\VisibleText;
 /*
  * «Próximos envíos» on /cobro/lotes: the weekly collection sends of the
  * next 14 days of the companies in view that have not started, and who
- * cancelled one, when and why.
+ * cancelled one, when and why. With cobro.runs.cancel each one can be
+ * cancelled with a reason before it starts, and resumed.
  */
 
 beforeEach(function () {
@@ -33,7 +35,7 @@ function cobroLotesText(): string
 
 it('lists the next weekly sends of the company in view', function () {
     expect(cobroLotesText())->toContain('Próximos envíos')
-        ->toContain('23/10/2026 17:00')
+        ->toContain('Cancelar envío de Segurex Latam del 23/10/2026 17:00')
         ->toContain('27/10/2026 17:00')
         ->toContain('30/10/2026 17:00')
         ->toContain('03/11/2026 17:00')
@@ -70,4 +72,94 @@ it('leaves the list out of the circularization filter', function () {
     $this->actingAs($this->analyst)->get('/cobro/lotes?tipo=circularizacion')
         ->assertOk()
         ->assertDontSeeText('Próximos envíos');
+});
+
+it('cancels a send with a reason, and shows who, when and why', function (Role $role) {
+    $user = CobroUsers::create($role, 'Pedro Cartera');
+
+    $this->actingAs($user)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Cierre de inventario'])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Cancelaste el cobro semanal de Segurex Latam del 23/10/2026 17:00.');
+
+    expect(SlotCancellation::query()->sole()->cancelled_by)->toBe($user->id);
+    $this->fakes->audit->assertRecorded('cobro.weekly.slot_cancelled');
+
+    expect(VisibleText::of((string) $this->actingAs($user)->get('/cobro/lotes')->getContent()))
+        ->toContain('Cancelado')
+        ->toContain('Pedro Cartera lo canceló el 21/10/2026 10:00: Cierre de inventario')
+        ->toContain('Reanudar');
+})->with([
+    'administrador' => [Role::Admin],
+    'gerente de cartera' => [Role::PortfolioManager],
+    'analista de cartera' => [Role::PortfolioAnalyst],
+]);
+
+it('resumes a cancelled send', function () {
+    app(SlotCancellations::class)->cancel(CompanyCode::SGX, CarbonImmutable::parse('2026-10-23 17:00', 'America/Bogota'), 'Cierre de inventario', $this->analyst->id);
+
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/reanudar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00'])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'Reanudaste el cobro semanal de Segurex Latam del 23/10/2026 17:00.');
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+    $this->fakes->audit->assertRecorded('cobro.weekly.slot_resumed');
+});
+
+it('forbids cancelling and resuming to roles without cobro.runs.cancel', function (?Role $role) {
+    $user = CobroUsers::create($role);
+
+    $this->actingAs($user)->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'X'])->assertForbidden();
+    $this->actingAs($user)->post('/cobro/lotes/proximos/reanudar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00'])->assertForbidden();
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+})->with(CobroUsers::notViewers());
+
+it('asks for the reason', function () {
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => ' '])
+        ->assertSessionHasErrors('motivo');
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+});
+
+it('only cancels a send of the next 14 days of a company in view', function (string $company, string $date) {
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => $company, 'fecha' => $date, 'motivo' => 'Cierre de inventario'])
+        ->assertSessionHasErrors('fecha');
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+})->with([
+    'not a send day' => ['SGX', '2026-10-22 17:00'],
+    'another time' => ['SGX', '2026-10-23 09:00'],
+    'beyond 14 days' => ['SGX', '2026-11-06 17:00'],
+    'already passed' => ['SGX', '2026-10-20 17:00'],
+    'a company out of view' => ['SDC', '2026-10-22 17:00'],
+    'not a date' => ['SGX', 'mañana'],
+]);
+
+it('drops a send that already started, and refuses to cancel it from an old page', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 17:00:00', 'America/Bogota'));
+    $this->artisan('cobro:cobro-semanal --empresa=SGX')->assertSuccessful();
+    // A run by hand before the hour (the slot is still today at 17:00).
+    $this->travelTo(CarbonImmutable::parse('2026-10-23 16:59:00', 'America/Bogota'));
+
+    expect(VisibleText::of((string) $this->actingAs($this->analyst)->get('/cobro/lotes')->getContent()))
+        ->not->toContain('Cancelar envío de Segurex Latam del 23/10/2026 17:00');
+
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Tarde'])
+        ->assertSessionHasErrors(['fecha' => 'Ese envío no está entre los próximos 14 días de tus empresas.']);
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+});
+
+it('says why a send can no longer be cancelled when someone else cancelled it first', function () {
+    app(SlotCancellations::class)->cancel(CompanyCode::SGX, CarbonImmutable::parse('2026-10-23 17:00', 'America/Bogota'), 'Cierre de inventario', null);
+
+    $this->actingAs($this->analyst)
+        ->post('/cobro/lotes/proximos/cancelar', ['empresa' => 'SGX', 'fecha' => '2026-10-23 17:00', 'motivo' => 'Otra vez'])
+        ->assertRedirect()
+        ->assertSessionHas('error', 'Ese envío ya está cancelado.');
 });
