@@ -2,8 +2,7 @@
 
 namespace App\Modules\Cartera\Domain\Commitments;
 
-use App\Modules\Core\Contracts\CurrentCompany;
-use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Enums\CompanyFeature;
 
 /**
@@ -13,7 +12,8 @@ use App\Modules\Core\Contracts\Enums\CompanyFeature;
  * advisor of the client, from the Asesores module, so the collection team
  * only marks them fulfilled or broken (cartera.commitments.status).
  *
- * This mirrors the rule Core's CompromisoService enforces. The service stays
+ * This mirrors the rule Core's CompromisoService enforces, from the same
+ * feature of the same Company (callers get it from CurrentCompany::of()). The service stays
  * the authority; the screens use this to show only what it would accept.
  */
 final class CommitmentWriting
@@ -22,8 +22,8 @@ final class CommitmentWriting
      * Whether the collection team (the analyst or manager) writes the
      * commitments of the company.
      */
-    public static function byCollector(CompanyCode $company): bool
+    public static function byCollector(Company $company): bool
     {
-        return ! app(CurrentCompany::class)->of($company)->has(CompanyFeature::AdvisorWritesCommitments);
+        return ! $company->has(CompanyFeature::AdvisorWritesCommitments);
     }
 }

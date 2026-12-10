@@ -34,8 +34,10 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * within the user's reach, so an advisor never learns that another
  * advisor's client exists.
  */
-final class CommitmentWriteRule
+final readonly class CommitmentWriteRule
 {
+    public function __construct(private CompanyCatalog $companies) {}
+
     /**
      * The user, when they may write the commitments of $client.
      *
@@ -47,7 +49,7 @@ final class CommitmentWriteRule
             return $user;
         }
 
-        throw new AuthorizationException(self::advisorWrites($client->company)
+        throw new AuthorizationException($this->advisorWrites($client->company)
             ? 'Only the advisor of the client writes its commitments.'
             : 'Only the portfolio analyst or manager writes these commitments.');
     }
@@ -64,7 +66,7 @@ final class CommitmentWriteRule
             return $user;
         }
 
-        throw new AuthorizationException(self::advisorWrites($client->company)
+        throw new AuthorizationException($this->advisorWrites($client->company)
             ? 'Only the advisor of the client and the portfolio team change the status of its commitments.'
             : 'Only the portfolio team changes the status of these commitments.');
     }
@@ -79,7 +81,7 @@ final class CommitmentWriteRule
     {
         $roles = $user->getRoleNames()->all();
 
-        if (! self::advisorWrites($client->company)) {
+        if (! $this->advisorWrites($client->company)) {
             return in_array(Role::PortfolioAnalyst->value, $roles, true)
                 || in_array(Role::PortfolioManager->value, $roles, true);
         }
@@ -96,8 +98,8 @@ final class CommitmentWriteRule
      * Whether the client's advisor writes the commitments of $company (SGX);
      * otherwise the portfolio analyst or manager does (SDC).
      */
-    public static function advisorWrites(CompanyCode $company): bool
+    public function advisorWrites(CompanyCode $company): bool
     {
-        return app(CompanyCatalog::class)->get($company)->has(CompanyFeature::AdvisorWritesCommitments);
+        return $this->companies->get($company)->has(CompanyFeature::AdvisorWritesCommitments);
     }
 }
