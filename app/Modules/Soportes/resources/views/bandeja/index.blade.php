@@ -10,7 +10,8 @@
     the page is the advisor's "Mis soportes"; $canUpload: soportes.upload.
     Each client name links to the receipt's detail (soportes.show). Only
     reviewers (soportes.review) see «Posible duplicado de #N» under it, so
-    an advisor never learns the ids of other advisors' receipts.
+    an advisor never learns the ids of other advisors' receipts. The mark
+    goes once receipt N is rejected (Receipt::standingDuplicateOf()).
 --}}
 @php
     $rejectedTab = $filter->status === ReceiptStatus::Rejected;
@@ -82,8 +83,8 @@
                     <td class="min-w-44">
                         <a href="{{ route('soportes.show', $receipt) }}" class="block font-semibold text-brand-ink underline-offset-4 hover:underline">{{ $receipt->client_name }}</a>
                         <span class="text-sm text-fg-muted">{{ $receipt->client_code }}</span>
-                        @if ($showsDuplicates && $receipt->possible_duplicate_of !== null)
-                            <span class="mt-1 block"><x-ui.chip tone="warning">{{ __('soportes::bandeja.posible_duplicado', ['id' => $receipt->possible_duplicate_of]) }}</x-ui.chip></span>
+                        @if ($showsDuplicates && ($duplicateOf = $receipt->standingDuplicateOf()) !== null)
+                            <span class="mt-1 block"><x-ui.chip tone="warning">{{ __('soportes::bandeja.posible_duplicado', ['id' => $duplicateOf]) }}</x-ui.chip></span>
                         @endif
                     </td>
                     @if ($isGroup)

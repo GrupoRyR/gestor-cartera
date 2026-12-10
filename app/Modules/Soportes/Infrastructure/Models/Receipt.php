@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read CarbonImmutable $created_at
  * @property-read Collection<int, ReceiptInvoice> $invoices
  * @property-read Collection<int, ReceiptFile> $files
+ * @property-read Receipt|null $possibleDuplicate
  * @property-read User $uploader
  * @property-read User|null $reviewer
  */
@@ -102,6 +103,26 @@ final class Receipt extends Model
     public function files(): HasMany
     {
         return $this->hasMany(ReceiptFile::class, 'soporte_id');
+    }
+
+    /**
+     * @return BelongsTo<self, $this>
+     */
+    public function possibleDuplicate(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'possible_duplicate_of');
+    }
+
+    /**
+     * The id of the earlier receipt this one may duplicate, while that
+     * receipt is not rejected: once it is, the mark no longer holds. Load
+     * possibleDuplicate first to avoid one query per receipt.
+     */
+    public function standingDuplicateOf(): ?int
+    {
+        $original = $this->possibleDuplicate;
+
+        return $original === null || $original->status === ReceiptStatus::Rejected ? null : $original->id;
     }
 
     /**

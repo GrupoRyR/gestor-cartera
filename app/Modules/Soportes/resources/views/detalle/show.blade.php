@@ -12,7 +12,8 @@
     forms (soportes.apply, soportes.reject), which come back here. A receipt
     marked possible_duplicate_of shows reviewers (soportes.review) a warning
     linking to the earlier receipt and, while they may still decide, a
-    one-step reject with the reason «Duplicado de #N».
+    one-step reject with the reason «Duplicado de #N». Both go once receipt
+    N is rejected.
 --}}
 @php
     $columns = [
@@ -23,7 +24,7 @@
         ['key' => 'balance', 'label' => __('soportes::detalle.facturas.columnas.saldo'), 'align' => 'end'],
     ];
 
-    $duplicateOf = auth()->user()?->can('soportes.review') ? $receipt->possible_duplicate_of : null;
+    $duplicateOf = auth()->user()?->can('soportes.review') ? $receipt->standingDuplicateOf() : null;
 @endphp
 
 <x-layouts.app :title="$receipt->client_name">

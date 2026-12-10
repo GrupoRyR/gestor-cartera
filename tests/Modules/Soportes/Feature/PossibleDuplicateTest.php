@@ -139,6 +139,18 @@ describe('the mark on screen', function () {
             ->and($original)->not->toContain('Rechazar por duplicado');
     });
 
+    it('drops the mark once the original is rejected, so a valid receipt is not rejected as its duplicate', function () {
+        $this->original->forceFill(['status' => ReceiptStatus::Rejected, 'rejection_reason' => 'Ilegible.'])->save();
+        $analyst = SoportesUsers::analyst();
+
+        $this->actingAs($analyst)->get('/soportes')->assertOk()->assertDontSee('Posible duplicado');
+
+        $html = $this->actingAs($analyst)->get("/soportes/{$this->duplicate->id}")->assertOk()->getContent();
+
+        expect($html)->not->toContain('Posible duplicado')
+            ->and($html)->not->toContain('Rechazar por duplicado');
+    });
+
     it('rejects the duplicate in one step with the reason Duplicado', function () {
         $this->actingAs(SoportesUsers::analyst())
             ->from(route('soportes.show', $this->duplicate))
