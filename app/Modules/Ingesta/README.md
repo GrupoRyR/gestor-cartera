@@ -220,11 +220,11 @@ Las horas del robot, versionadas con el código; `scripts/instalar_tarea.ps1` le
 ```json
 { "zona": "America/Bogota", "vigilante_min": 30, "horarios": [
   {"hora": "00:00"}, {"hora": "05:00"}, {"hora": "12:00"},
-  {"hora": "16:00", "dias": ["tue", "fri"], "antes_de": "el cobro semanal de las 17:00"} ] }
+  {"hora": "16:00", "dias": ["tue", "thu", "fri"], "antes_de": "el cobro semanal de las 17:00"} ] }
 ```
 
 - `hora`: HH:MM, en la `zona`; `dias` (opcional): nombres de tres letras en inglés y minúsculas (`mon` … `sun`), sin `dias` corre todos los días; `antes_de` (opcional): lo que usa esa carga.
 - `vigilante_min`: minutos después de cada hora en que corre el vigilante (de 1 a 180). El vigilante debe caer el mismo día: 00:00 se revisa a las 00:30 de ese día.
 - Se valida estricto: una hora, un día, una zona o unos minutos inválidos, una hora repetida o un vigilante después de medianoche lanzan un error que dice qué corregir. Con un archivo inválido el comando falla y `schedule()` no programa el vigilante (lo deja en el log), sin tocar las demás tareas.
 
-`IngestaServiceProvider::schedule()` programa `ingesta:vigilar-carga {hora}` a la hora + `vigilante_min` (hoy 00:30, 05:30 y 12:30 a diario y 16:30 los martes y viernes, antes del cobro semanal de las 17:00), en la `zona`, con `withoutOverlapping(10)`.
+`IngestaServiceProvider::schedule()` programa `ingesta:vigilar-carga {hora}` a la hora + `vigilante_min` (hoy 00:30, 05:30 y 12:30 a diario y 16:30 los martes, jueves y viernes, antes del cobro semanal de las 17:00), en la `zona`, con `withoutOverlapping(10)`.

@@ -8,7 +8,8 @@
     por cada horario de etl\horarios.json, el mismo archivo con el que la
     plataforma vigila que la carga llegue: diario si el horario no tiene
     "dias", semanal en esos dias si los tiene. Hoy: 00:00, 05:00 y 12:00 a
-    diario y 16:00 los martes y viernes, antes del cobro semanal de las 17:00.
+    diario y 16:00 los martes, jueves y viernes, antes del cobro semanal de
+    las 17:00.
 
     La corrida de las 05:00 es un reintento antes de la alerta de las 07:00 de
     Laravel: repetir una extraccion identica no duplica nada, porque el

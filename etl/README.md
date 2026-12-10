@@ -39,7 +39,7 @@ Cuando una empresa se queda sin cartera, el robot se lo cuenta a la app con `POS
 
 - **Cuándo:** si la corrida falla por la configuración, la VPN, HANA o un lote base, o si la cartera de una empresa falla al validarse, respaldarse o publicarse en Laravel. Se envía un reporte por empresa que falló. Un fallo de Supabase no se reporta: la cartera ya llegó a la app.
 - **Qué lleva:** la empresa, el lote (`cartera`), la etapa que falló, la causa (`vpn`, `ruta_hana`, `red`, `credenciales`, `datos`, `configuracion` o `inesperado`), si un reintento podría servir y el mensaje del error sin contraseñas, rutas, cadenas de conexión ni IPs, cortado a 300 caracteres.
-- **La hora programada** (`slot`) es la franja de `etl/horarios.json` más reciente a la hora en que empezó la corrida, en hora de Bogotá y respetando los días (la de las 16:00 solo cuenta los miércoles). Si ninguna franja aplica, es la hora de inicio truncada al minuto.
+- **La hora programada** (`slot`) es la franja de `etl/horarios.json` más reciente a la hora en que empezó la corrida, en hora de Bogotá y respetando los días (la de las 16:00 solo cuenta los martes, jueves y viernes). Si ninguna franja aplica, es la hora de inicio truncada al minuto.
 - **Un reporte por intento fallido** (ver «Reintentos»): todos llevan el mismo `run_id` y cada uno su `report_id`. `attempt` es el número del intento y `max_attempts` los intentos que la corrida todavía podía hacer al reportar. `final` es `false` si sigue un reintento y `true` en el último; en un reporte final `max_attempts` es igual a `attempt`. La app solo alerta con `final=true`.
 - Los fallos de otros lotes que no frenan la cartera (un lote de mejor esfuerzo, o asesores al publicarse en Laravel) no se reportan todavía; siguen en el correo y en `ultima_ejecucion.json`.
 - No se reporta en `--diagnostico` ni sin Laravel configurado (`INGESTA_URL`, `INGESTA_KEY_ID` e `INGESTA_SECRET`).
@@ -271,7 +271,7 @@ Las pruebas no usan la VPN, SAP, Laravel ni Supabase: trabajan con datos de mues
 | 00:00 | todos | Corrida principal. |
 | 05:00 | todos | Reintento antes de la alerta de Laravel de las 07:00. Repetir una extracción idéntica no duplica nada. |
 | 12:00 | todos | Actualización de mediodía. |
-| 16:00 | martes y viernes | Cartera fresca antes del cobro semanal de las 17:00. |
+| 16:00 | martes, jueves y viernes | Cartera fresca antes del cobro semanal de las 17:00 (SGX los martes y viernes; SDC los martes y jueves). |
 
 Las horas evitan las 06:00 y las 12:30 del robot de cuentas por pagar, que comparte la VPN: si se solapan, uno le baja el túnel al otro. Se programan en la hora local del PC, que debe estar en la zona de Bogotá; si no lo está, el script avisa.
 
