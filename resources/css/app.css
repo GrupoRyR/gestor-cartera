@@ -9,6 +9,8 @@
  * company hex value: one design serves SGX, SDC and the neutral group view.
  */
 @import 'tailwindcss';
+/* ryr/ui bridge: bg-ryr-*, text-ryr-*… read the --ryr-* variables that @ryrStyles loads. */
+@import '../../vendor/ryr/ui/dist/tailwind-theme.css';
 
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
@@ -113,7 +115,7 @@
  * @theme values. Before the dark block, which overrides them with the same
  * specificity.
  */
-:root[data-brand='sgx'] {
+:root[data-brand='segurex'] {
     --color-ground: #f5f4f3;
     --color-subtle: #f0eeec;
     --color-line: #e3e0dd;
@@ -121,7 +123,7 @@
     --color-fg-muted: #6a6b6e;
 }
 
-:root[data-brand='sdc'] {
+:root[data-brand='derivados'] {
     --color-ground: #f2f5f8;
     --color-subtle: #ebf0f5;
     --color-line: #d9e1ea;
@@ -189,7 +191,7 @@
         }
 
         /* The dark Segurex header is near the surface: the active company takes the surface color. */
-        :root[data-brand='sgx'] {
+        :root[data-brand='segurex'] {
             --brand-switch-ink: var(--color-surface);
         }
     }
@@ -266,6 +268,45 @@
 :root[data-brand='neutral'] {
     --brand-button: var(--color-fg);
     --brand-on-button: var(--color-on-fg);
+}
+
+/*
+ * TODO(M-3): remove once the screens use x-ryr::* components.
+ * Why: ryr.css base rules are unlayered and beat Tailwind's @layer utilities.
+ * These rules outrank its html and :where() selectors and hand each property
+ * back to the app's layers (revert-layer), so the screens look as they did
+ * before the package (its 15 px base would shrink every rem by about 6 %).
+ */
+:root:root {
+    font-family: revert-layer;
+    font-size: revert-layer;
+    line-height: revert-layer;
+    color: revert-layer;
+    background: revert-layer;
+    -webkit-font-smoothing: revert-layer;
+    overscroll-behavior-y: revert-layer;
+}
+
+:root :is(h1, h2, h3, p) {
+    margin: revert-layer;
+    font-size: revert-layer;
+    line-height: revert-layer;
+    font-weight: revert-layer;
+    letter-spacing: revert-layer;
+}
+
+:root :is(button, input, select, textarea) {
+    font: revert-layer;
+    color: revert-layer;
+}
+
+:root :is(img, svg) {
+    max-width: revert-layer;
+}
+
+:root :focus-visible {
+    outline: revert-layer;
+    outline-offset: revert-layer;
 }
 
 /* Component contract: text that only screen readers announce (icon-only labels, sort hints, hidden captions). */

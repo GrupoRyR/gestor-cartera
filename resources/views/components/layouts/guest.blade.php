@@ -4,16 +4,19 @@
     Layout of pages without a session: sign-in and error pages (C.5). Always
     the neutral palette and no navigation. Before signing in nobody has a
     company yet, and brand v2 never shows the two companies together, so the
-    dark header carries the app name instead of a company logo.
+    dark header carries the app name instead of a company logo. The ryr/ui
+    package (marca-ryr 2.0) gets its stylesheet, script and the neutral
+    brand on <html>.
 
     Extra attributes go to <body>.
 --}}
 @props(['title' => null])
 
 <!DOCTYPE html>
-<html lang="es" data-brand="neutral">
+<html lang="es" @ryrHtmlAttributes('neutral')>
 <head>
     @include('components.layouts.partials.head', ['title' => $title, 'palette' => BrandPalette::neutral(), 'brand' => 'neutral'])
+    @ryrStyles
 </head>
 <body {{ $attributes->class('min-h-dvh bg-ground font-sans text-brand-text antialiased') }}>
     <div class="flex min-h-dvh flex-col">
@@ -40,5 +43,6 @@
             </div>
         </main>
     </div>
+    @ryrScripts
 </body>
 </html>
