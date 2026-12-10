@@ -7,6 +7,12 @@ return [
     'contexto' => 'Soportes de pago',
     'volver' => 'Volver a los soportes',
 
+    'duplicado' => [
+        'titulo' => 'Posible duplicado de #:id',
+        'texto' => 'Tiene el mismo archivo, o el mismo cliente, valor y fecha de pago, que otro soporte que no fue rechazado. Revísalo antes de aplicarlo.',
+        'ver' => 'Ver el soporte #:id',
+    ],
+
     'datos' => [
         'titulo' => 'Datos del pago',
         'cliente' => 'Cliente',

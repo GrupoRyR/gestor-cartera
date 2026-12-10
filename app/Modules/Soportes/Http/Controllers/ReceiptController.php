@@ -35,6 +35,7 @@ final readonly class ReceiptController
             'files',
             'uploader:id,name',
             'reviewer:id,name',
+            'possibleDuplicate:id,status',
         ]);
 
         return view('soportes::detalle.show', ['receipt' => $soporte]);

@@ -176,6 +176,7 @@ it('records the upload in the audit log with ids, counts and the amount only', f
             'paid_at' => '2026-11-18',
             'method' => 'transferencia',
             'status' => 'pendiente',
+            'possible_duplicate_of' => null,
         ]
         && $entry->context === ['invoices' => 2, 'files' => 1]);
 });

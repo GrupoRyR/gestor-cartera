@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PaymentMethod|null $method
  * @property string|null $note
  * @property ReceiptStatus $status
+ * @property int|null $possible_duplicate_of An earlier receipt with the same file, or the same client, amount and payment date.
  * @property string|null $receipt_number
  * @property string|null $rejection_reason
  * @property int $uploaded_by
@@ -41,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read CarbonImmutable $created_at
  * @property-read Collection<int, ReceiptInvoice> $invoices
  * @property-read Collection<int, ReceiptFile> $files
+ * @property-read Receipt|null $possibleDuplicate
  * @property-read User $uploader
  * @property-read User|null $reviewer
  */
@@ -54,7 +56,7 @@ final class Receipt extends Model
 
     protected $fillable = [
         'company', 'client_id', 'client_code', 'client_name', 'advisor_code', 'amount', 'paid_at', 'method', 'note',
-        'status', 'receipt_number', 'rejection_reason', 'uploaded_by', 'reviewed_by', 'reviewed_at',
+        'status', 'possible_duplicate_of', 'receipt_number', 'rejection_reason', 'uploaded_by', 'reviewed_by', 'reviewed_at',
     ];
 
     /**
@@ -80,6 +82,7 @@ final class Receipt extends Model
             'paid_at' => 'date',
             'method' => PaymentMethod::class,
             'status' => ReceiptStatus::class,
+            'possible_duplicate_of' => 'integer',
             'uploaded_by' => 'integer',
             'reviewed_by' => 'integer',
             'reviewed_at' => 'datetime',
@@ -100,6 +103,26 @@ final class Receipt extends Model
     public function files(): HasMany
     {
         return $this->hasMany(ReceiptFile::class, 'soporte_id');
+    }
+
+    /**
+     * @return BelongsTo<self, $this>
+     */
+    public function possibleDuplicate(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'possible_duplicate_of');
+    }
+
+    /**
+     * The id of the earlier receipt this one may duplicate, while that
+     * receipt is not rejected: once it is, the mark no longer holds. Load
+     * possibleDuplicate first to avoid one query per receipt.
+     */
+    public function standingDuplicateOf(): ?int
+    {
+        $original = $this->possibleDuplicate;
+
+        return $original === null || $original->status === ReceiptStatus::Rejected ? null : $original->id;
     }
 
     /**

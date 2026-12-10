@@ -21,6 +21,13 @@ return [
         'enviar' => 'Rechazar soporte',
     ],
 
+    'duplicado' => [
+        'titulo' => 'Rechazar por duplicado',
+        'motivo' => 'Duplicado de #:id',
+        'ayuda' => 'Lo rechaza con el motivo «Duplicado de #:id», que el asesor ve.',
+        'enviar' => 'Rechazar por duplicado',
+    ],
+
     'ya_revisado' => 'Este soporte ya fue revisado, así que no se cambió nada.',
 
     'resultado' => [
