@@ -89,14 +89,19 @@ return [
     // Exchange Online accepts 30 a minute per mailbox.
     'send_per_minute' => 25,
 
-    // Weekly collection of overdue invoices (4.1): Tuesdays and Fridays at
-    // 17:00, Bogotá time, for both companies, each with its own template and
-    // copies. Days use the cron numbering (0 = Sunday, 2 = Tuesday,
-    // 5 = Friday); a client still overdue gets both mails of the week.
+    // Weekly collection of overdue invoices (4.1), each company with its own
+    // template, copies and schedule, Bogotá time: Segurex on Tuesdays and
+    // Fridays, Derivados on Tuesdays and Thursdays, both at 17:00 (the
+    // robot loads SAP at 16:00). Days use the cron numbering (0 = Sunday,
+    // 2 = Tuesday, 4 = Thursday, 5 = Friday); a client still overdue gets
+    // both mails of the week. A company without a schedule (or without
+    // days) here uses Segurex's.
     'weekly' => [
         'companies' => ['SGX', 'SDC'],
-        'days' => [2, 5],
-        'time' => '17:00',
+        'schedules' => [
+            'SGX' => ['days' => [2, 5], 'time' => '17:00'],
+            'SDC' => ['days' => [2, 4], 'time' => '17:00'],
+        ],
     ],
 
     // Carbon copies (Cc) of the weekly collection and the monthly

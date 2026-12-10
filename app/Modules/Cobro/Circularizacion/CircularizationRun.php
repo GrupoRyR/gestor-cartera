@@ -88,7 +88,7 @@ final class CircularizationRun implements RunDefinition
         return (bool) config('cobro.circularizacion.draft', false);
     }
 
-    public function nextRunAt(CarbonImmutable $now): CarbonImmutable
+    public function nextRunAt(CompanyCode $company, CarbonImmutable $now): CarbonImmutable
     {
         return RunCalendar::nextBusinessDayOfMonth(
             $now->setTimezone(CobroServiceProvider::TIMEZONE),

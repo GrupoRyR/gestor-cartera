@@ -40,9 +40,10 @@ interface RunDefinition
     public function sendsOnSchedule(): bool;
 
     /**
-     * The next scheduled run at or after $now, in America/Bogota.
+     * The next scheduled run of $company at or after $now, in
+     * America/Bogota (each company may have its own schedule).
      */
-    public function nextRunAt(CarbonImmutable $now): CarbonImmutable;
+    public function nextRunAt(CompanyCode $company, CarbonImmutable $now): CarbonImmutable;
 
     /**
      * The cutoff of the snapshot a run of $company at $runAt must read; null

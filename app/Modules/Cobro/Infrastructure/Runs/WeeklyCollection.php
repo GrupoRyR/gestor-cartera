@@ -7,8 +7,8 @@ use App\Modules\Cobro\Domain\Copies\CopyRecipients;
 use App\Modules\Cobro\Domain\Runs\Candidate;
 use App\Modules\Cobro\Domain\Runs\NoticeData;
 use App\Modules\Cobro\Domain\Runs\RenderedMail;
-use App\Modules\Cobro\Domain\Runs\RunCalendar;
 use App\Modules\Cobro\Domain\Runs\RunKind;
+use App\Modules\Cobro\Domain\Runs\WeeklySchedule;
 use App\Modules\Cobro\Infrastructure\Copies\CopyStore;
 use App\Modules\Cobro\Infrastructure\Mail\NoticeRenderer;
 use App\Modules\Cobro\Infrastructure\Templates\TemplateStore;
@@ -23,12 +23,13 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 use Carbon\CarbonImmutable;
 
 /**
- * 4.1: every Tuesday and Friday at 17:00 (config cobro.weekly), each
- * client with overdue invoices (daysOverdue > 0 in the latest snapshot)
- * gets the statement of its open invoices, the overdue ones highlighted,
- * with the company's editable template. The run's amount and invoice count are the
- * overdue ones. The mail copies (Cc) the company's CopyStore recipients;
- * a test send copies nobody.
+ * 4.1: on each company's days and time (config cobro.weekly.schedules:
+ * Segurex on Tuesdays and Fridays, Derivados on Tuesdays and Thursdays,
+ * at 17:00), each client with overdue invoices (daysOverdue > 0 in the
+ * latest snapshot) gets the statement of its open invoices, the overdue
+ * ones highlighted, with the company's editable template. The run's
+ * amount and invoice count are the overdue ones. The mail copies (Cc) the
+ * company's CopyStore recipients; a test send copies nobody.
  *
  * A client in legal collection (ClientStatus::Legal) is never mailed: it
  * stays in the run as excluded, with the reason, like the exclusion list.
@@ -49,9 +50,44 @@ final class WeeklyCollection implements RunDefinition
 
     public function companies(): array
     {
+        return self::configuredCompanies();
+    }
+
+    /**
+     * The companies of config cobro.weekly.companies, in CompanyCode order
+     * (companies() without an instance, for the scheduler).
+     *
+     * @return list<CompanyCode>
+     */
+    public static function configuredCompanies(): array
+    {
         $configured = array_map('strval', (array) config('cobro.weekly.companies', []));
 
         return array_values(array_filter(CompanyCode::cases(), fn (CompanyCode $company): bool => in_array($company->value, $configured, true)));
+    }
+
+    /**
+     * When $company's weekly collection runs (config
+     * cobro.weekly.schedules.<CODE>); Segurex's days or time when the
+     * company has none, and Tuesdays and Fridays at 17:00 when Segurex has
+     * none either, so an empty list never reaches the scheduler.
+     */
+    public static function schedule(CompanyCode $company): WeeklySchedule
+    {
+        $segurex = (array) config('cobro.weekly.schedules.SGX', []);
+        $own = (array) config("cobro.weekly.schedules.{$company->value}", []);
+        $days = self::days($own) ?: self::days($segurex) ?: [2, 5];
+
+        return new WeeklySchedule($days, (string) ($own['time'] ?? $segurex['time'] ?? '17:00'));
+    }
+
+    /**
+     * @param  array<mixed>  $schedule
+     * @return list<int>
+     */
+    private static function days(array $schedule): array
+    {
+        return array_values(array_map('intval', (array) ($schedule['days'] ?? [])));
     }
 
     public function sendsOnSchedule(): bool
@@ -59,13 +95,9 @@ final class WeeklyCollection implements RunDefinition
         return true;
     }
 
-    public function nextRunAt(CarbonImmutable $now): CarbonImmutable
+    public function nextRunAt(CompanyCode $company, CarbonImmutable $now): CarbonImmutable
     {
-        return RunCalendar::nextWeekly(
-            $now->setTimezone(CobroServiceProvider::TIMEZONE),
-            array_map('intval', (array) config('cobro.weekly.days', [2, 5])),
-            (string) config('cobro.weekly.time', '17:00'),
-        );
+        return self::schedule($company)->next($now->setTimezone(CobroServiceProvider::TIMEZONE));
     }
 
     /**

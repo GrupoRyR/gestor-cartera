@@ -88,9 +88,11 @@ final class CobroServiceProvider extends ModuleServiceProvider
      * - Every five minutes, the new replies and bounces of the company
      *   inboxes (a run takes seconds; a lock left by a killed process
      *   expires after 10 minutes).
-     * - Tuesdays and Fridays at 17:00 (Bogotá, cobro.weekly), the weekly
-     *   collection: the command only plans the run and queues one job per
-     *   client, so it takes seconds; the queue worker sends them.
+     * - The weekly collection, one event per company of
+     *   cobro.weekly.companies on its own days and time
+     *   (cobro.weekly.schedules, Bogotá): the command only plans the run
+     *   and queues one job per client, so it takes seconds; the queue
+     *   worker sends them. A company outside the list gets no event.
      * - On the 5th business day of the month (cobro.circularizacion
      *   business_day) at 09:00, the circularization of each company whose
      *   closing snapshot arrived; nothing while cobro.circularizacion.draft
@@ -115,11 +117,15 @@ final class CobroServiceProvider extends ModuleServiceProvider
             ->timezone(self::TIMEZONE)
             ->withoutOverlapping(10);
 
-        $schedule->command(SendWeeklyCollectionCommand::class)
-            ->days((array) config('cobro.weekly.days', [2, 5]))
-            ->at((string) config('cobro.weekly.time', '17:00'))
-            ->timezone(self::TIMEZONE)
-            ->withoutOverlapping(30);
+        foreach (WeeklyCollection::configuredCompanies() as $company) {
+            $weekly = WeeklyCollection::schedule($company);
+
+            $schedule->command(SendWeeklyCollectionCommand::class, ['--empresa' => $company->value])
+                ->days($weekly->days)
+                ->at($weekly->time)
+                ->timezone(self::TIMEZONE)
+                ->withoutOverlapping(30);
+        }
     }
 
     /**

@@ -72,7 +72,7 @@ final class RunPreviewController
         }
 
         $company = $this->pick($companies, $request->string('empresa')->toString()) ?? $companies[0];
-        $nextRunAt = $definition->nextRunAt(CarbonImmutable::now());
+        $nextRunAt = $definition->nextRunAt($company->code, CarbonImmutable::now());
         $cutoff = $definition->cutoffFor($company->code, $nextRunAt);
         $planned = $this->planner->plan($definition, $company->code, cutoff: $cutoff);
 
@@ -208,7 +208,7 @@ final class RunPreviewController
             return null;
         }
 
-        return $definition->notice($clientId, $definition->cutoffFor($company->code, $definition->nextRunAt(CarbonImmutable::now())));
+        return $definition->notice($clientId, $definition->cutoffFor($company->code, $definition->nextRunAt($company->code, CarbonImmutable::now())));
     }
 
     /**

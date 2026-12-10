@@ -62,8 +62,8 @@ final class SendCircularizationCommand extends StartRunCommand
             return parent::handle($planner);
         }
 
-        $slot = $this->slot(CarbonImmutable::now());
-        $ready = array_values(array_filter($companies, fn (CompanyCode $company): bool => $this->hasClose($definition, $company, $slot)));
+        $now = CarbonImmutable::now();
+        $ready = array_values(array_filter($companies, fn (CompanyCode $company): bool => $this->hasClose($definition, $company, $this->slot($company, $now))));
 
         if ($ready === []) {
             return self::FAILURE;
@@ -81,9 +81,9 @@ final class SendCircularizationCommand extends StartRunCommand
 
     /**
      * The configured business day of the current month (Bogotá) at the
-     * configured time.
+     * configured time, the same for every company.
      */
-    protected function slot(CarbonImmutable $now): CarbonImmutable
+    protected function slot(CompanyCode $company, CarbonImmutable $now): CarbonImmutable
     {
         return CircularizationRun::slotOf($now, app(ColombianHolidays::class));
     }

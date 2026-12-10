@@ -93,7 +93,7 @@ it('reads the business day from cobro.circularizacion.business_day', function ()
 it('shows the next 5th business day as the next run', function (string $now, string $next) {
     $definition = app(RunDefinitions::class)->for(RunKind::Circularization);
 
-    expect($definition->nextRunAt(CarbonImmutable::parse($now, 'America/Bogota'))->format('Y-m-d H:i'))->toBe($next);
+    expect($definition->nextRunAt(CompanyCode::SGX, CarbonImmutable::parse($now, 'America/Bogota'))->format('Y-m-d H:i'))->toBe($next);
 })->with([
     'before it, in November' => ['2026-11-19 10:00', '2026-12-07 09:00'],
     'that morning' => ['2026-12-07 08:00', '2026-12-07 09:00'],
