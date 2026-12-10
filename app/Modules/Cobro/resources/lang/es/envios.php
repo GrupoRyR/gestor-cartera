@@ -111,6 +111,7 @@ return [
     'consola' => [
         'borrador' => ':tipo: el envío está en borrador, no se envía nada. Usa --aun-en-borrador para probar el motor.',
         'ya_existe' => ':empresa: el envío de :tipo de esta fecha ya se preparó; no se envía de nuevo.',
+        'cancelado' => ':empresa: el envío de :tipo del :fecha está cancelado (:motivo); no se envía.',
         'iniciado' => ':empresa: :tipo en cola para :en_cola clientes; :sin_correo sin correo y :excluidos excluidos.',
         'empresa_invalida' => 'La empresa :empresa no tiene este envío. Empresas válidas: :validas.',
         'interrumpidos' => '{0} No hay envíos interrumpidos.|{1} Se cerró 1 envío interrumpido.|[2,*] Se cerraron :total envíos interrumpidos.',
