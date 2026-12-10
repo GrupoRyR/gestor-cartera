@@ -113,7 +113,7 @@ it('sends the closing snapshot of the month before, not the latest load', functi
         ->and($run->cutoff_date?->toDateString())->toBe('2026-11-30')
         ->and($item->client_id)->toBe($this->portfolio->tornillo->summary->id)
         ->and($item->amount)->toBe('1234000.00')
-        ->and($mail->subject)->toBe('Circularización de Cartera – Corte al 30 de noviembre de 2026')
+        ->and($mail->subject)->toBe('SGX-Circularización Cartera cierre al 30 de noviembre')
         ->and(VisibleText::of($mail->html))->toContain('FV-0999')->not->toContain('FV-1188');
 });
 
@@ -162,7 +162,7 @@ it('sends with the latest load when asked to, without a closing snapshot', funct
 
     expect($run->cutoff_date?->toDateString())->toBe('2026-12-06')
         ->and(collect($this->fakes->mail->sent())->pluck('subject')->unique()->values()->all())
-        ->toBe(['Circularización de Cartera – Corte al 6 de diciembre de 2026'])
+        ->toBe(['SGX-Circularización Cartera cierre al 6 de diciembre'])
         ->and(VisibleText::of(collect($this->fakes->mail->sent())->sole(fn (OutgoingMail $mail): bool => $mail->clientId === $this->portfolio->tornillo->summary->id)->html))
         ->toContain('FV-1188');
 });

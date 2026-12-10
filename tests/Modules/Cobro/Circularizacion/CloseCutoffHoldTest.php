@@ -37,7 +37,7 @@ it('sends in the same monthly run once the closing snapshot arrives later', func
         ->and($run->scheduled_for->equalTo(CarbonImmutable::parse('2026-11-09 09:00', 'America/Bogota')))->toBeTrue()
         ->and($run->cutoff_date?->toDateString())->toBe('2026-10-31')
         ->and(collect($this->fakes->mail->sent())->pluck('subject')->unique()->values()->all())
-        ->toBe(['Circularización de Cartera – Corte al 31 de octubre de 2026']);
+        ->toBe(['SGX-Circularización Cartera cierre al 31 de octubre']);
 });
 
 it('checks only the companies of --empresa', function () {
