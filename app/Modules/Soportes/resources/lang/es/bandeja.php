@@ -41,6 +41,8 @@ return [
         'motivo' => 'Motivo del rechazo',
     ],
 
+    'posible_duplicado' => 'Posible duplicado de #:id',
+
     'vacio' => [
         'asesor' => 'No tienes soportes en esta lista',
         'equipo' => 'No hay soportes en esta lista',

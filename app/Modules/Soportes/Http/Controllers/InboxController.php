@@ -42,7 +42,7 @@ final readonly class InboxController
 
         $receipts = $visible
             ->where('status', $filter->status->value)
-            ->with('uploader:id,name')
+            ->with(['uploader:id,name', 'possibleDuplicate:id,status'])
             ->withCount('invoices');
 
         $receipts = $filter->status === ReceiptStatus::Pending

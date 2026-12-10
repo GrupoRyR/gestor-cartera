@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A file of a receipt (soporte_archivos). path is relative to the disk in
  * config('soportes.disk') and uses a generated name; original_name is only
  * shown to the user. mime is the type sniffed from the content at upload and
- * size is in bytes.
+ * size is in bytes. sha256 is the hash of the content, null for files
+ * uploaded before it was kept.
  *
  * @property int $id
  * @property int $soporte_id
@@ -17,13 +18,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $original_name
  * @property string $mime
  * @property int $size
+ * @property string|null $sha256
  * @property-read Receipt $receipt
  */
 final class ReceiptFile extends Model
 {
     protected $table = 'soporte_archivos';
 
-    protected $fillable = ['soporte_id', 'path', 'original_name', 'mime', 'size'];
+    protected $fillable = ['soporte_id', 'path', 'original_name', 'mime', 'size', 'sha256'];
 
     /**
      * @return array<string, mixed>
