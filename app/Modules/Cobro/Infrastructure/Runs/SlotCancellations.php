@@ -40,10 +40,14 @@ final class SlotCancellations
     }
 
     /**
-     * @throws CannotChangeSlot When the slot started, passed or is already cancelled.
+     * @throws CannotChangeSlot When the reason is empty, or the slot started, passed or is already cancelled.
      */
     public function cancel(CompanyCode $company, CarbonImmutable $slot, string $reason, ?int $userId): SlotCancellation
     {
+        if (trim($reason) === '') {
+            throw CannotChangeSlot::withoutReason();
+        }
+
         $this->assertChangeable($company, $slot);
 
         if ($this->find(self::KIND, $company, $slot) !== null) {

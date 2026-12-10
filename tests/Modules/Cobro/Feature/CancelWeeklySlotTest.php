@@ -92,6 +92,13 @@ it('refuses to cancel a slot whose time passed', function () {
         ->toThrow(CannotChangeSlot::class, 'La hora de ese envío ya pasó.');
 });
 
+it('refuses to cancel without a reason', function () {
+    expect(fn () => $this->cancellations->cancel(CompanyCode::SGX, $this->slot, '   ', userId: null))
+        ->toThrow(CannotChangeSlot::class, 'Escribe por qué cancelas el envío.');
+
+    expect(SlotCancellation::query()->exists())->toBeFalse();
+});
+
 it('refuses to cancel the same slot twice', function () {
     $this->cancellations->cancel(CompanyCode::SGX, $this->slot, 'Festivo interno', userId: null);
 

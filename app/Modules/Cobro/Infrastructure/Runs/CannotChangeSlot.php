@@ -10,6 +10,11 @@ use RuntimeException;
  */
 final class CannotChangeSlot extends RuntimeException
 {
+    public static function withoutReason(): self
+    {
+        return new self((string) __('cobro::proximos.errores.sin_motivo'));
+    }
+
     public static function started(): self
     {
         return new self((string) __('cobro::proximos.errores.empezo'));
