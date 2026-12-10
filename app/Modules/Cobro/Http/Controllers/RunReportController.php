@@ -8,8 +8,10 @@ use App\Modules\Cobro\Infrastructure\Mail\CompanyMailboxes;
 use App\Modules\Cobro\Infrastructure\Mail\MailboxHealth;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
 use App\Modules\Cobro\Infrastructure\Persistence\RunItem;
+use App\Modules\Cobro\Infrastructure\Runs\UpcomingSends;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Data\Company;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -20,7 +22,9 @@ use Illuminate\Http\Request;
  * - GET /cobro/lotes?tipo=cobro_semanal: the runs of the companies in
  *   CurrentCompany::scope(), newest sent first (started_at), with how many clients were
  *   sent, bounced, without e-mail, excluded and failed, and above them
- *   when each company inbox was last read (MailboxHealth);
+ *   when each company inbox was last read (MailboxHealth) and, unless
+ *   filtered to the circularization, the upcoming weekly collection sends
+ *   (UpcomingSends, «Próximos envíos»);
  * - GET /cobro/lotes/{run}?estado=rebotado: one run, client by client,
  *   with the bounce reason read from the mailbox. A run of another company
  *   answers 404.
@@ -42,6 +46,7 @@ final class RunReportController
     public function __construct(
         private readonly CurrentCompany $currentCompany,
         private readonly CompanyMailboxes $mailboxes,
+        private readonly UpcomingSends $upcoming,
     ) {}
 
     public function index(Request $request): View
@@ -67,6 +72,10 @@ final class RunReportController
             'kind' => $kind,
             'isGroup' => $this->currentCompany->isGroup(),
             'mailboxes' => MailboxHealth::of($this->currentCompany->scope(), $this->mailboxes),
+            'upcoming' => $kind === RunKind::Circularization ? null : $this->upcoming->for(
+                array_map(fn (Company $company) => $company->code, $this->currentCompany->scope()),
+                CarbonImmutable::now(),
+            ),
         ]);
     }
 
