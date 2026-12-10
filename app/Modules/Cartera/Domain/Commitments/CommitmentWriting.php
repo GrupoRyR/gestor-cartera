@@ -7,13 +7,14 @@ use App\Modules\Core\Contracts\Enums\CompanyFeature;
 
 /**
  * Who writes the payment commitments of a company (Part B, module 2, item 7),
- * by its feature advisor_writes_commitments: without it (SDC, where a single
- * advisor sells), the portfolio analyst or manager; with it (SGX), the
- * advisor of the client, from the Asesores module, so the collection team
- * only marks them fulfilled or broken (cartera.commitments.status).
+ * by its features advisor_portal and advisor_writes_commitments: with both
+ * (SGX), the advisor of the client, from the Asesores module, so the
+ * collection team only marks them fulfilled or broken
+ * (cartera.commitments.status); otherwise (SDC, where a single advisor
+ * sells), the portfolio analyst or manager.
  *
  * This mirrors the rule Core's CompromisoService enforces, from the same
- * feature of the same Company (callers get it from CurrentCompany::of()). The service stays
+ * features of the same Company (callers get it from CurrentCompany::of()). The service stays
  * the authority; the screens use this to show only what it would accept.
  */
 final class CommitmentWriting
@@ -24,6 +25,7 @@ final class CommitmentWriting
      */
     public static function byCollector(Company $company): bool
     {
-        return ! $company->has(CompanyFeature::AdvisorWritesCommitments);
+        return ! ($company->has(CompanyFeature::AdvisorPortal)
+            && $company->has(CompanyFeature::AdvisorWritesCommitments));
     }
 }

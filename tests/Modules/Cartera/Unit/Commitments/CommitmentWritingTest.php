@@ -12,7 +12,8 @@ it('lets the collector write commitments only in SDC', function (CompanyCode $co
     'in SGX the advisor of the client writes' => [CompanyCode::SGX, false],
 ]);
 
-it('reads the company feature advisor_writes_commitments', function () {
+it('leaves the commitments to the advisor only with advisor_portal and advisor_writes_commitments', function () {
     expect(CommitmentWriting::byCollector(Make::company(CompanyCode::SGX, features: [CompanyFeature::AdvisorPortal])))->toBeTrue()
-        ->and(CommitmentWriting::byCollector(Make::company(CompanyCode::SDC, features: [CompanyFeature::AdvisorWritesCommitments])))->toBeFalse();
+        ->and(CommitmentWriting::byCollector(Make::company(CompanyCode::SDC, features: [CompanyFeature::AdvisorWritesCommitments])))->toBeTrue()
+        ->and(CommitmentWriting::byCollector(Make::company(CompanyCode::SDC, features: [CompanyFeature::AdvisorPortal, CompanyFeature::AdvisorWritesCommitments])))->toBeFalse();
 });
