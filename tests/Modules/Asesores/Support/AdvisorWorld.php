@@ -27,6 +27,10 @@ use Tests\Modules\Core\Support\TeamUsers;
  * SDC (Hernán) belongs to nobody. Today is 2026-10-16 and every company's
  * latest snapshot is cut on 2026-10-15.
  *
+ * Unlike production, SDC has the advisor portal here, so the cast spans both
+ * companies. Tests of the default (no portal in SDC) close it again, like
+ * Feature/Access/CompanyFeatureTest.
+ *
  * Latest snapshot, by client (balance, days overdue):
  *
  *   SGX-12 Agro Arango        5.000.000 (100), 2.000.000 (-10)
