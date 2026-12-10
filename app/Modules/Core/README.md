@@ -74,12 +74,12 @@ Los valores de la tabla son los de siembra (`config('core.companies')`). Los vig
 | `created_by` | Quién lo registró. Un usuario con compromisos no se borra del todo; con el borrado lógico se sigue mostrando como autor. |
 | `fulfilled_at`, `broken_at`, `cancelled_at`, `cancellation_reason` | Cuándo se cumplió, se incumplió o se anuló, y el motivo de la anulación. |
 
-**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`). Lo decide la función `advisor_writes_commitments` de la empresa del cliente (ver «Funciones por empresa»):
+**Quién escribe** (crear, editar y anular; `Application\Commitments\CommitmentWriteRule::authorize()`). Lo deciden las funciones `advisor_portal` y `advisor_writes_commitments` de la empresa del cliente (ver «Funciones por empresa»):
 
 | Empresa del cliente | Escribe |
 |---|---|
-| Con la función (SGX) | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
-| Sin la función (SDC) | La analista o el gerente de cartera (`analista_cartera`, `gerente_cartera`). |
+| Con las dos funciones (SGX) | El asesor del cliente: un usuario con el rol `asesor` vinculado (`advisors.user_id`) al asesor de SAP que el cliente tiene hoy (`clients.advisor_code`, en SGX). |
+| Sin alguna de ellas (SDC) | La analista o el gerente de cartera (`analista_cartera`, `gerente_cartera`). |
 
 - Cualquier otro usuario que ve al cliente recibe `AuthorizationException`: `admin`, `superadmin`, `gerente_comercial`, la analista y el gerente en SGX, y el asesor en SDC no crean, editan ni anulan.
 
@@ -186,6 +186,7 @@ Si falta la fila de una empresa, usa los valores de `config('core.companies')` y
 | `AdvisorWritesCommitments` | `advisor_writes_commitments` | sí | no |
 
 - `CompanyCatalog` las pone en `Company::$features`; una que falta en la configuración está apagada. Los demás módulos preguntan con `$company->has(CompanyFeature::Soportes)` o, para las empresas a la vista, `CompanyFeature::Soportes->inAny($currentCompany->scope())`.
+- `advisor_writes_commitments` solo cuenta junto con `advisor_portal`: sin el portal el asesor no ve los clientes de esa empresa, así que los compromisos siguen con la analista y el gerente de cartera (`CommitmentWriteRule::advisorWrites()`).
 - El middleware de ruta `company.feature:<valor>` (`Http\Middleware\EnsureCompanyFeature`, alias que registra Core) responde 404, como si la página no existiera, cuando a todas las empresas a la vista (`CurrentCompany::scope()`, así que sigue al selector de empresa) les falta la función (`CompanyFeature::isOffIn()`). En la vista de grupo basta con que una la tenga. Un usuario que no trabaja en ninguna empresa (un rol solo de módulo, como el aprobador de Comisiones, que se da por consola sin empresas) pasa: deciden los permisos de la ruta, como antes. Va después de `auth`. Para ocultar una entrada del menú con la misma regla, el módulo define una habilidad del Gate (por ejemplo `menu:soportes.view`) que pide el permiso y `! $feature->isOffIn($currentCompany->scope())`.
 
 **Pantalla Parámetros.** Para administradores (TI, «Usuarios, parámetros y buzones» en A.5) y para el gerente de cartera, que ajusta las reglas de estado de la cartera: el permiso `core.companies.manage`, que `CorePermissionSeeder` da a `admin` y a `gerente_cartera`. Aparece en el menú como «Parámetros», en el grupo «Administración», después de «Equipo» (`order: 910`), así que el inicio de un administrador sigue siendo Equipo. El gerente de cartera ve «Parámetros» sin «Equipo»; mientras ningún otro módulo le registre una pantalla, `HomeController` lo lleva a Parámetros como su inicio. La pantalla muestra y edita las dos empresas, sin importar las empresas asignadas al usuario. Los demás roles (`analista_cartera`, `asesor`, `gerente_comercial`, `tesoreria`) reciben 403 en todas sus rutas y los invitados van a `/login`.
