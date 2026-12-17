@@ -6,6 +6,7 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\PaymentReceiptStatus;
 use App\Modules\Core\Contracts\PaymentReceipts;
 use App\Modules\Soportes\Domain\ReceiptStatus;
+use App\Modules\Soportes\Infrastructure\EloquentPaymentReceipts;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use Carbon\CarbonImmutable;
 use Tests\Fakes\FakePaymentReceipts;
@@ -171,6 +172,5 @@ it('gives no receipts when the company has none by the close', function (Closure
 })->with('payment receipts');
 
 it('binds the contract to Soportes', function () {
-    expect(app(PaymentReceipts::class))->toBeInstanceOf(PaymentReceipts::class)
-        ->and(app(PaymentReceipts::class))->not->toBeInstanceOf(FakePaymentReceipts::class);
+    expect(app(PaymentReceipts::class))->toBeInstanceOf(EloquentPaymentReceipts::class);
 });
