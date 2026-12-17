@@ -734,6 +734,12 @@ Solo para administradores: el permiso `core.team.manage`, que `CorePermissionSee
 | `core.user.restored` | Restauración, con el botón o desde «Nuevo usuario». | `name` y `email`. |
 | `core.advisor.linked`, `core.advisor.unlinked` | Por cada asesor que el formulario vincula o desvincula (sujeto `advisor`). | `user_id` con `old` y `new`; el `context` agrega `company` y `code`. |
 
+## Soportes al cierre
+
+`Contracts\PaymentReceipts` es un contrato nuevo de Core para la circularización de fin de mes: `byClose(empresa, fecha)` da los soportes de pago de la empresa con fecha de pago igual o anterior al día de la fecha en Bogotá (la hora y la zona no cuentan), pendientes o aplicados, nunca rechazados, ordenados por fecha de pago y luego por id. Cada `Contracts\Data\PaymentReceipt` trae el cliente (id de Core y código de SAP), el valor, la fecha de pago, el estado (`Contracts\Enums\PaymentReceiptStatus`), cuándo lo aplicó la analista y los números de las facturas que cubre. Cobro los cruza con las facturas que siguen en el correo para que cartera revise por qué SAP no aplicó esos pagos.
+
+Lo implementa Soportes (`EloquentPaymentReceipts`, registrado en su proveedor); las pruebas usan `Tests\Fakes\FakePaymentReceipts`, también en `ContractFakes` como `paymentReceipts`. No filtra por usuario: quien lo llama autoriza.
+
 ## Pendientes
 
 - **Parte D, punto 11:** María Paula debe confirmar que los 15 días de SGX se cuentan después del vencimiento de la factura y no desde su emisión. Las reglas ya los cuentan después del vencimiento; si la respuesta cambia, se ajusta `ClientStatusRules::overdueForStatus()` y sus pruebas.
