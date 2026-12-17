@@ -24,6 +24,9 @@ use Throwable;
  * started, it rings the cartera managers (ReadyNotice) once the closing
  * snapshot of the month before arrived. It rings once a month per company
  * (a cache marker), never while the format is a draft, and sends no mail.
+ * A new month's notice resolves the company's notices of earlier months
+ * that were never sent, and its own when the button sent the month while
+ * it rang.
  */
 final class PrepareCircularizationCommand extends Command
 {
@@ -75,23 +78,33 @@ final class PrepareCircularizationCommand extends Command
                 continue;
             }
 
-            $this->ring($notice, $company, $slot, $close);
+            if (! $this->ring($notice, $company, $slot, $close)) {
+                continue;
+            }
+
+            $notice->resolveEarlier($company, $slot);
+
+            // The button may have sent the month between hasStarted() and
+            // the notice; its resolve() then found nothing open to close.
+            if ($planner->hasStarted($definition, $company, $slot)) {
+                $notice->resolve($company, $slot);
+            }
         }
 
         return self::SUCCESS;
     }
 
     /**
-     * Rings $company unless it was rung this month; the marker is set
-     * first so an overlapping run cannot ring twice, and taken back when
-     * nobody was rung or the notice failed.
+     * Rings $company unless it was rung this month, and says whether it
+     * rang now; the marker is set first so an overlapping run cannot ring
+     * twice, and taken back when nobody was rung or the notice failed.
      */
-    private function ring(ReadyNotice $notice, CompanyCode $company, CarbonImmutable $slot, CarbonImmutable $close): void
+    private function ring(ReadyNotice $notice, CompanyCode $company, CarbonImmutable $slot, CarbonImmutable $close): bool
     {
         $marker = 'cobro:'.ReadyNotice::key($company, $slot);
 
         if (! Cache::add($marker, true, now()->addDays(self::MARKER_DAYS))) {
-            return;
+            return false;
         }
 
         try {
@@ -107,9 +120,11 @@ final class PrepareCircularizationCommand extends Command
             $this->warn(__('cobro::circularizacion.consola.lista_sin_destinatarios', ['empresa' => $company->label()]));
             Log::warning('Circularization ready, but no cartera manager is assigned to the company.', ['company' => $company->value]);
 
-            return;
+            return false;
         }
 
         $this->info(__('cobro::circularizacion.consola.lista', ['empresa' => $company->label()]));
+
+        return true;
     }
 }

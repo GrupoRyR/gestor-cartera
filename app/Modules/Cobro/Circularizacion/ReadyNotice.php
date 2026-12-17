@@ -26,6 +26,11 @@ final class ReadyNotice
 {
     public const string KIND = 'cobro.circularizacion';
 
+    /**
+     * How many months back a new month's notice closes the ones never sent.
+     */
+    private const int EARLIER_MONTHS = 12;
+
     public function __construct(private readonly AvisoService $avisos) {}
 
     /**
@@ -72,6 +77,20 @@ final class ReadyNotice
             $this->avisos->resolve(self::key($company, $slot));
         } catch (Throwable $exception) {
             report($exception);
+        }
+    }
+
+    /**
+     * Resolves the notices of $company for the months before the month of
+     * $slot (up to a year back): once a new month is ready, an earlier one
+     * that was never sent can no longer go out from the app.
+     */
+    public function resolveEarlier(CompanyCode $company, CarbonImmutable $slot): void
+    {
+        $month = $slot->setTimezone(CobroServiceProvider::TIMEZONE)->startOfMonth();
+
+        for ($back = 1; $back <= self::EARLIER_MONTHS; $back++) {
+            $this->resolve($company, $month->subMonthsNoOverflow($back));
         }
     }
 

@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Cobro\Circularizacion\Console\PrepareCircularizationCommand;
+use App\Modules\Cobro\Circularizacion\ManualCircularization;
 use App\Modules\Cobro\Circularizacion\ReadyNotice;
 use App\Modules\Cobro\Database\Seeders\CobroPermissionSeeder;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
@@ -153,6 +154,68 @@ it('does not ring while the format is a draft', function () {
     $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
 
     expect(cobroReadyNotices())->toBe([]);
+});
+
+it('resolves the notice of an earlier month that was never sent when it rings the new month', function () {
+    cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+    $this->travelTo(CarbonImmutable::parse('2026-11-09 09:00:00', 'America/Bogota'));
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10, [CompanyCode::SGX]);
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00:00', 'America/Bogota'));
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    expect(cobroReadyNotices())->toHaveCount(2)
+        ->and($this->fakes->avisos->resolvedKeys())->toContain('cobro.circularizacion.SGX.2026-11')
+        ->not->toContain('cobro.circularizacion.SGX.2026-12');
+});
+
+it('resolves its own notice when the button sends the circularization while it rings', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+    $analyst = cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+
+    // Open notices by key, as Core keeps them. The button sends between the
+    // command's hasStarted() and its notice: its resolve() finds nothing open.
+    $avisos = new class($analyst->id) implements AvisoService
+    {
+        /** @var array<string, bool> */
+        public array $open = [];
+
+        private bool $raced = false;
+
+        public function __construct(private readonly int $userId) {}
+
+        public function send(Aviso $aviso): void
+        {
+            if (! $this->raced) {
+                $this->raced = true;
+                $manual = app(ManualCircularization::class);
+                $manual->start($manual->check(CompanyCode::SGX, countPending: false), $this->userId);
+            }
+
+            $this->open[(string) $aviso->key] = true;
+        }
+
+        public function resolve(string $key): int
+        {
+            $count = isset($this->open[$key]) && $this->open[$key] ? 1 : 0;
+
+            if (isset($this->open[$key])) {
+                $this->open[$key] = false;
+            }
+
+            return $count;
+        }
+
+        public function linkUsing(string $kind, Closure $resolver): void {}
+    };
+    $this->app->instance(AvisoService::class, $avisos);
+
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    expect(Run::query()->count())->toBe(1)
+        ->and($avisos->open)->toBe(['cobro.circularizacion.SGX.2026-12' => false]);
 });
 
 it('resolves the notice when the button sends the circularization', function () {
