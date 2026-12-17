@@ -68,21 +68,77 @@ it('no longer schedules the circularization send', function () {
     expect(cobroScheduledEvent('cobro:circularizacion'))->toBeNull();
 });
 
-it('schedules the ready notice daily at 09:00, due from the 5th business day to the end of the month', function (string $moment, bool $due) {
+it('schedules the ready notice every day at 09:00, Bogotá time', function (string $moment) {
     $event = cobroScheduledEvent('cobro:circularizacion-lista');
     $this->travelTo(CarbonImmutable::parse($moment, 'America/Bogota'));
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('0 9 * * *')
         ->and($event->timezone)->toBe('America/Bogota')
-        ->and($event->filtersPass($this->app))->toBe($due);
+        ->and($event->filtersPass($this->app))->toBeTrue();
 })->with([
-    'Fri 4 December 2026, before it' => ['2026-12-04 09:00', false],
-    'Mon 7 December 2026, the day' => ['2026-12-07 09:00', true],
-    'Tue 8 December 2026, a holiday after it' => ['2026-12-08 09:00', true],
-    'Thu 31 December 2026' => ['2026-12-31 09:00', true],
-    'Fri 1 January 2027' => ['2027-01-01 09:00', false],
+    'Tue 1 December 2026, before the business day' => ['2026-12-01 09:00'],
+    'Mon 7 December 2026, the business day' => ['2026-12-07 09:00'],
+    'Fri 1 January 2027' => ['2027-01-01 09:00'],
 ]);
+
+it('rings the new month only from its business day', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+    cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'America/Bogota'));
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+    expect(cobroReadyNotices())->toBe([]);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00:00', 'America/Bogota'));
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+    expect(cobroReadyNotices())->toHaveCount(1);
+});
+
+it('resolves the open notice of the month before as soon as the new month starts', function () {
+    cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+    $this->travelTo(CarbonImmutable::parse('2026-11-09 09:00:00', 'America/Bogota'));
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10, [CompanyCode::SGX]);
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    // Friday 4 December, before the 5th business day: the preview already
+    // shows December, so November's notice can no longer be sent.
+    $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'America/Bogota'));
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    expect($this->fakes->avisos->resolvedKeys())->toContain('cobro.circularizacion.SGX.2026-11')
+        ->and(cobroReadyNotices())->toHaveCount(1);
+});
+
+it('resolves the earlier notices also in a month without close or without recipients', function (bool $close) {
+    $analyst = cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+    $this->travelTo(CarbonImmutable::parse('2026-11-09 09:00:00', 'America/Bogota'));
+    CobroPortfolio::closeMonth($this->fakes, 2026, 10, [CompanyCode::SGX]);
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00:00', 'America/Bogota'));
+
+    if ($close) {
+        CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+        $analyst->forceFill(['is_active' => false])->save();
+    }
+
+    $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
+
+    expect($this->fakes->avisos->resolvedKeys())->toContain('cobro.circularizacion.SGX.2026-11')
+        ->and(cobroReadyNotices())->toHaveCount(1);
+})->with([
+    'the close of November never arrives' => [false],
+    'nobody to ring in December' => [true],
+]);
+
+it('says the preview waits for the close instead of being ready while it has not arrived', function () {
+    $analyst = cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+
+    $this->actingAs($analyst)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
+        ->assertSeeText('Espera la foto del cierre del 30/11/2026; cuando llegue, la revisas y la envías con el botón')
+        ->assertDontSeeText('Lista para revisar');
+});
 
 it('rings the cartera managers of the company once the close arrived, and sends no mail', function () {
     CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);

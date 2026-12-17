@@ -102,11 +102,11 @@ final class CobroServiceProvider extends ModuleServiceProvider
      *   (cobro.weekly.schedules, Bogotá): the command only plans the run
      *   and queues one job per client, so it takes seconds; the queue
      *   worker sends them. A company outside the list gets no event.
-     * - Every day from the 5th business day of the month
-     *   (cobro.circularizacion business_day) to its end, at 09:00, the bell
-     *   notice that the circularization of each company whose closing
-     *   snapshot arrived is ready to review (cobro:circularizacion-lista,
-     *   once a month per company). The circularization itself goes out
+     * - Every day at 09:00, cobro:circularizacion-lista: it resolves the
+     *   bell notices of earlier months and, from the 5th business day of
+     *   the month (cobro.circularizacion business_day), rings that the
+     *   circularization of each company whose closing snapshot arrived is
+     *   ready to review (once a month per company). The circularization itself goes out
      *   only by the «Enviar circularización» button; cobro:circularizacion
      *   stays as a console command for emergencies.
      * - Every ten minutes, close the sends a killed worker left halfway.
@@ -121,7 +121,6 @@ final class CobroServiceProvider extends ModuleServiceProvider
         $schedule->command(PrepareCircularizationCommand::class)
             ->dailyAt((string) config('cobro.circularizacion.time', '09:00'))
             ->timezone(self::TIMEZONE)
-            ->when(fn (ColombianHolidays $holidays): bool => self::isCircularizationDue($holidays))
             ->withoutOverlapping(10);
 
         $schedule->command(SyncMailboxesCommand::class)

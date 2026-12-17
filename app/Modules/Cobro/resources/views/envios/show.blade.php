@@ -77,6 +77,7 @@
                     :label="__('cobro::envios.vista.proximo')"
                     :value="match (true) {
                         ! $definition->sendsOnSchedule() => __('cobro::envios.vista.pausado'),
+                        $waitingClose !== null => __('cobro::envios.vista.proximo_sin_cierre', ['cierre' => DateFormat::date($waitingClose)]),
                         $kind === RunKind::Circularization => __('cobro::envios.vista.proximo_boton', ['fecha' => DateFormat::date($nextRunAt)]),
                         default => __('cobro::envios.vista.proximo_detalle', ['fecha' => DateFormat::date($nextRunAt), 'hora' => $nextRunAt->format('H:i')]),
                     }"
