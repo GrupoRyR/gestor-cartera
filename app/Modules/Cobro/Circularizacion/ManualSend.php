@@ -8,7 +8,7 @@ use App\Support\Formatting\DateFormat;
 use Carbon\CarbonImmutable;
 
 /**
- * What «Enviar circularización ahora» would do for a company now: the
+ * What «Enviar circularización» would do for a company now: the
  * month's slot (the scheduled run it replaces), the close it reads, how
  * many clients would get the mail, or why it cannot send.
  */

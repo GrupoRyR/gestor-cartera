@@ -17,7 +17,7 @@ use Tests\Modules\Cobro\Support\CobroUsers;
  * The collection report, its export and the delivery report date a run by
  * the day it really went out (cobro_runs.started_at), not by its slot
  * (scheduled_for, which stays the uniqueness rule). A circularization sent
- * early with «Enviar circularización ahora» (slot Monday 2026-11-09, sent
+ * early with «Enviar circularización» (slot Monday 2026-11-09, sent
  * Wednesday the 4th) shows from the 4th; a scheduled run, sent at its slot,
  * keeps its date.
  */

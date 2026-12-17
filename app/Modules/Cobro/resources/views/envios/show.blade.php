@@ -1,4 +1,5 @@
 @use('App\Modules\Cobro\Domain\Runs\ItemStatus')
+@use('App\Modules\Cobro\Domain\Runs\RunKind')
 @use('App\Support\Formatting\DateFormat')
 @use('Illuminate\Support\Facades\Route')
 
@@ -10,11 +11,12 @@
     With a company: $planned: list<PlannedItem>; $items: paginator of the
     PlannedItem filtered by $filter (?ItemStatus, ?estado=); $counts:
     ItemStatus value => clients; $amount: total to collect from pending
-    clients; $nextRunAt: next scheduled moment; $cutoff: cutoff of the
+    clients; $nextRunAt: next scheduled moment (for the circularization,
+    the month's slot until the button sends it); $cutoff: cutoff of the
     cartera the preview reads; $waitingClose: the month close a
     circularization still waits for (null when it arrived or the kind needs
     none); $runs: latest Run rows; $sendNow: ?ManualSend of «Enviar
-    circularización ahora» (circularization and cobro.manage only).
+    circularización» (circularization and cobro.manage only).
 --}}
 @php
     $kind = $definition->kind();
@@ -73,9 +75,11 @@
             <div class="grid grid-cols-1 gap-3 min-[22rem]:grid-cols-2 md:gap-4 lg:grid-cols-4">
                 <x-ui.stat
                     :label="__('cobro::envios.vista.proximo')"
-                    :value="$definition->sendsOnSchedule()
-                        ? __('cobro::envios.vista.proximo_detalle', ['fecha' => DateFormat::date($nextRunAt), 'hora' => $nextRunAt->format('H:i')])
-                        : __('cobro::envios.vista.pausado')"
+                    :value="match (true) {
+                        ! $definition->sendsOnSchedule() => __('cobro::envios.vista.pausado'),
+                        $kind === RunKind::Circularization => __('cobro::envios.vista.proximo_boton', ['fecha' => DateFormat::date($nextRunAt)]),
+                        default => __('cobro::envios.vista.proximo_detalle', ['fecha' => DateFormat::date($nextRunAt), 'hora' => $nextRunAt->format('H:i')]),
+                    }"
                     :hint="__('cobro::envios.vista.corte', ['fecha' => DateFormat::date($cutoff)])"
                 />
                 <x-ui.stat :label="__('cobro::envios.vista.a_enviar')" :value="number_format($counts[ItemStatus::Pending->value], 0, ',', '.')" tone="success" />
@@ -88,7 +92,7 @@
             {{-- Above the client table, so the button shows without scrolling. --}}
             @can('cobro.manage')
                 @if ($sendNow !== null)
-                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion', ['fecha' => DateFormat::date($sendNow->slot)])">
+                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion')">
                         @if ($sendNow->canSend())
                             <x-ui.button icon="send" data-modal-open="circularizacion-enviar-ahora">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
                         @else
@@ -104,7 +108,6 @@
                             <form id="circularizacion-enviar-ahora-form" method="POST" action="{{ route($kind->route('enviar-ahora'), ['empresa' => $company->code->value]) }}" class="flex flex-col gap-2">
                                 @csrf
                                 <p>{{ trans_choice('cobro::envios.ahora.confirmar.clientes', $sendNow->pending, ['total' => number_format($sendNow->pending, 0, ',', '.'), 'empresa' => $company->code->label(), 'corte' => DateFormat::date($sendNow->close)]) }}</p>
-                                <p>{{ __('cobro::envios.ahora.confirmar.programado', ['fecha' => DateFormat::date($sendNow->slot)]) }}</p>
                             </form>
                             <x-slot:footer>
                                 <x-ui.button variant="secondary" data-modal-close>{{ __('cobro::envios.ahora.confirmar.cancelar') }}</x-ui.button>

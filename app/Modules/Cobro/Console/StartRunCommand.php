@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  * --empresa), saves the run of the current schedule slot and queues its
  * mails. Running it again for the same slot does nothing (and logs the
  * skip), so a manual run after the scheduled one, or the scheduled one
- * after «Enviar circularización ahora», never mails a client twice. A
+ * after «Enviar circularización», never mails a client twice. A
  * slot cancelled in «Próximos envíos» (SlotCancellations) is skipped too.
  */
 abstract class StartRunCommand extends Command

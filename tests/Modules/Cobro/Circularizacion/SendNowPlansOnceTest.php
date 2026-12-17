@@ -15,7 +15,7 @@ use Tests\Modules\Cobro\Support\CobroUsers;
 
 /*
  * The circularization preview plans its clients once per request
- * (RunPlanner::plan), also when «Enviar circularización ahora» can send:
+ * (RunPlanner::plan), also when «Enviar circularización» can send:
  * ManualCircularization::check() reuses the preview's plan. The POST plans
  * once too, when the run starts. Each planning pass reads the active
  * exclusions once, so counting those queries counts the passes; the
@@ -71,14 +71,16 @@ it('plans once to show the preview with the send button enabled', function () {
 // Once the month's send day has passed, the preview shows the next
 // month's run (without its close yet) while the card can still send this
 // month's: two cutoffs, so two passes.
-it('plans twice once the send day of the month has passed', function () {
+// The preview keeps the month's slot until the button sends it, so after
+// the business day it still reads the close the button sends.
+it('plans once also after the business day of the month has passed', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-12 10:00:00', 'America/Bogota'));
 
     $passes = cobroPlanningPasses(fn () => $this->actingAs($this->analyst)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
         ->assertSee('data-modal-open="circularizacion-enviar-ahora"', false)
         ->assertSeeText('con la cartera al cierre del 31/10/2026.'));
 
-    expect($passes)->toBe(2);
+    expect($passes)->toBe(1);
 });
 
 it('plans once to send now', function () {
@@ -94,5 +96,5 @@ it('shows the send card above the client table, with its confirmation', function
 
     expect(strpos($html, 'data-modal-open="circularizacion-enviar-ahora"'))->toBeLessThan(strpos($html, 'data-client='))
         ->and($html)->toContain('id="circularizacion-enviar-ahora"')
-        ->toContain('Sí, enviar ahora');
+        ->toContain('Sí, enviar');
 });

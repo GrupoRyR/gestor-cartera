@@ -21,8 +21,9 @@ use Tests\Modules\Cobro\Support\CobroUsers;
 use Tests\Modules\Cobro\Support\VisibleText;
 
 /*
- * The circularization goes out on the 5th business day of the month at
- * 09:00 (Bogotá), with the closing snapshot of the month before
+ * The circularization of the month belongs to the 5th business day at
+ * 09:00 (Bogotá), its slot; cobro:circularizacion (console only since the
+ * send by button) sends the closing snapshot of the month before
  * (CarteraRepository::closingSnapshot), never with the latest load. In
  * December 2026 the 5th business day is Monday the 7th.
  */
@@ -58,36 +59,16 @@ function cobroClosingSnapshot(CompanyCode $company = CompanyCode::SGX): FakeCart
     return $snapshot;
 }
 
-function cobroCircularizationEvent(): ScheduledEvent
-{
-    return collect(app(Schedule::class)->events())
-        ->sole(fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'cobro:circularizacion'));
-}
-
-it('is scheduled daily at 09:00, Bogotá time, and due only on the 5th business day', function (string $moment, bool $due) {
-    $event = cobroCircularizationEvent();
-    $this->travelTo(CarbonImmutable::parse($moment, 'America/Bogota'));
-
-    expect($event->expression)->toBe('0 9 * * *')
-        ->and($event->timezone)->toBe('America/Bogota')
-        ->and($event->filtersPass($this->app))->toBe($due);
-})->with([
-    'Mon 7 December 2026' => ['2026-12-07 09:00', true],
-    'Fri 4 December 2026' => ['2026-12-04 09:00', false],
-    'Tue 8 December 2026, a holiday' => ['2026-12-08 09:00', false],
-    'Mon 9 November 2026' => ['2026-11-09 09:00', true],
-    'Fri 8 January 2027' => ['2027-01-08 09:00', true],
-]);
-
-it('reads the business day from cobro.circularizacion.business_day', function () {
+it('reads the business day of the ready notice from cobro.circularizacion.business_day', function () {
     config(['cobro.circularizacion.business_day' => 3]);
-    $event = cobroCircularizationEvent();
+    $event = collect(app(Schedule::class)->events())
+        ->sole(fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'cobro:circularizacion-lista'));
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'America/Bogota'));
+    expect($event->filtersPass($this->app))->toBeFalse();
 
     $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00', 'America/Bogota'));
     expect($event->filtersPass($this->app))->toBeTrue();
-
-    $this->travelTo(CarbonImmutable::parse('2026-12-07 09:00', 'America/Bogota'));
-    expect($event->filtersPass($this->app))->toBeFalse();
 });
 
 it('shows the next 5th business day as the next run', function (string $now, string $next) {

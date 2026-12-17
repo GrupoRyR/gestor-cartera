@@ -3,7 +3,7 @@
 namespace App\Modules\Cobro\Circularizacion;
 
 /**
- * Why «Enviar circularización ahora» cannot send a company's run of the
+ * Why «Enviar circularización» cannot send a company's run of the
  * month, in the order ManualCircularization checks them.
  */
 enum ManualBlocker

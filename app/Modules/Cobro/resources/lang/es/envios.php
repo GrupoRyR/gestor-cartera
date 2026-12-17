@@ -20,6 +20,7 @@ return [
         'empresas' => 'Empresas',
         'proximo' => 'Próximo envío',
         'proximo_detalle' => ':fecha a las :hora (hora de Colombia)',
+        'proximo_boton' => 'Lista para revisar el :fecha; la envías tú con el botón',
         'pausado' => 'Pausado mientras el envío esté en borrador',
         'corte' => 'Corte de la cartera: :fecha',
         'sin_cierre' => [
@@ -72,15 +73,14 @@ return [
     ],
 
     'ahora' => [
-        'titulo' => 'Enviar circularización ahora',
-        'descripcion' => 'Si el cierre del mes ya llegó, envía la circularización de este mes sin esperar al :fecha.',
-        'boton' => 'Enviar ahora',
+        'titulo' => 'Enviar circularización',
+        'descripcion' => 'Revisa la vista previa y envía la circularización de este mes. Solo sale con este botón, una vez al mes.',
+        'boton' => 'Enviar circularización',
         'confirmar' => [
-            'titulo' => '¿Enviar la circularización ahora?',
+            'titulo' => '¿Enviar la circularización?',
             'clientes' => '{1} Se envía ya a 1 cliente de :empresa, con la cartera al cierre del :corte.|[0,*] Se envía ya a :total clientes de :empresa, con la cartera al cierre del :corte.',
-            'programado' => 'El envío programado del :fecha ya no sale para esta empresa.',
             'cancelar' => 'Cancelar',
-            'enviar' => 'Sí, enviar ahora',
+            'enviar' => 'Sí, enviar',
         ],
         'motivo' => [
             'borrador' => 'La circularización está en borrador: no se envía a los clientes.',

@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * cobro:circularizacion: starts the monthly circularization (4.2) for
- * each company of config cobro.circularizacion.companies. The slot is the
- * configured business day of the current month (business_day, 5) at the
- * configured time (Bogotá), so the scheduled run and any manual run of the
- * month are the same run.
+ * each company of config cobro.circularizacion.companies. It is not
+ * scheduled: the circularization goes out by the «Enviar circularización»
+ * button, and this command stays for emergencies from the console. The
+ * slot is the configured business day of the current month (business_day,
+ * 5) at the configured time (Bogotá), so the button and this command send
+ * the same run of the month.
  *
  * It sends the closing snapshot of the month before the slot
  * (CarteraRepository::closingSnapshot). A company whose snapshot has not

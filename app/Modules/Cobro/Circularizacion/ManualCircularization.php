@@ -16,8 +16,10 @@ use App\Support\Calendar\ColombianHolidays;
 use Carbon\CarbonImmutable;
 
 /**
- * «Enviar circularización ahora»: starts a company's circularization of the
- * current month at once, when the close of the month before arrived early.
+ * «Enviar circularización»: starts a company's circularization of the
+ * current month. It is the only way it goes out: the schedule only rings
+ * cartera that it is ready (cobro:circularizacion-lista), and the start
+ * resolves that notice.
  *
  * It is the same run as the scheduled one: the slot of the month
  * (CircularizationRun::slotOf), so the unique company + kind + slot of
@@ -36,6 +38,7 @@ final class ManualCircularization
         private readonly RunPlanner $planner,
         private readonly AuditLogger $audit,
         private readonly ColombianHolidays $holidays,
+        private readonly ReadyNotice $notice,
     ) {}
 
     /**
@@ -95,12 +98,29 @@ final class ManualCircularization
 
         return $this->planner->start(
             $this->definition(), $send->company, $send->slot, $userId, $send->close, self::today(),
-            onSaved: fn (Run $run) => $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
-                'company' => $send->company->value,
-                'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
-                'cutoff' => $send->close->toDateString(),
-            ]),
+            onSaved: function (Run $run) use ($send): void {
+                $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
+                    'company' => $send->company->value,
+                    'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
+                    'cutoff' => $send->close->toDateString(),
+                ]);
+                $this->notice->resolve($send->company, $send->slot);
+            },
         );
+    }
+
+    /**
+     * The slot the preview of $company shows: the month's while its run has
+     * not started (the button still sends it after the business day), else
+     * the next month's.
+     */
+    public function pendingSlot(CompanyCode $company): CarbonImmutable
+    {
+        $definition = $this->definition();
+        $now = CarbonImmutable::now();
+        $slot = CircularizationRun::slotOf($now, $this->holidays);
+
+        return $this->planner->hasStarted($definition, $company, $slot) ? $definition->nextRunAt($company, $now) : $slot;
     }
 
     private function definition(): RunDefinition
