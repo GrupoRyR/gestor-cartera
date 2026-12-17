@@ -106,9 +106,9 @@ final class CobroServiceProvider extends ModuleServiceProvider
      *   bell notices of earlier months and, from the 5th business day of
      *   the month (cobro.circularizacion business_day), rings that the
      *   circularization of each company whose closing snapshot arrived is
-     *   ready to review (once a month per company). The circularization itself goes out
-     *   only by the «Enviar circularización» button; cobro:circularizacion
-     *   stays as a console command for emergencies.
+     *   ready to review (once a month per company). The circularization
+     *   itself goes out only by the «Enviar circularización» button;
+     *   cobro:circularizacion stays as a console command for emergencies.
      * - Every ten minutes, close the sends a killed worker left halfway.
      */
     protected function schedule(Schedule $schedule): void
