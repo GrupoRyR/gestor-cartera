@@ -9,11 +9,11 @@ use Tests\Fakes\FakeInvoicePayments;
 use Tests\Modules\Core\Support\RobotBatches;
 
 /*
- * InvoicePayments::appliedTo() (docs/arquitectura.md, Core contracts): the
- * same cases run against Core's implementation, fed by the robot's recaudos
- * batch, and against Tests\Fakes\FakeInvoicePayments, so the fake answers
- * as Core does. The circularization of 2026-11-30 asks for the payments
- * dated up to the close and created after the snapshot of 12-01 00:02.
+ * InvoicePayments::appliedAfterClose() (docs/arquitectura.md, Core
+ * contracts): the same cases run against Core's implementation, fed by the
+ * robot's cartera and recaudos batches, and against
+ * Tests\Fakes\FakeInvoicePayments, so the fake answers as Core does. The
+ * closing snapshot of November is received at 2026-12-01 00:02.
  */
 
 /**
@@ -27,13 +27,19 @@ function paymentSpec(string $invoice, int $number, string $paidOn = '2026-11-30'
 }
 
 /**
- * Builds an InvoicePayments that holds $specs, through Core or through the fake.
+ * Builds an InvoicePayments that holds $specs and, for each company in
+ * $closes, the November closing snapshot, through Core or through the fake.
  *
- * @var array<string, Closure(list<array{CompanyCode, string, int, string, string, bool}>): InvoicePayments>
+ * @var array<string, Closure(list<array{CompanyCode, string, int, string, string, bool}>, list<CompanyCode>): InvoicePayments>
  */
 dataset('invoice payments', [
-    'Core, from the recaudos batch' => [function (array $specs): InvoicePayments {
+    'Core, from the robot batches' => [function (array $specs, array $closes = [CompanyCode::SGX, CompanyCode::SDC]): InvoicePayments {
         $robot = RobotBatches::install(app());
+        test()->travelTo(CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'));
+
+        foreach ($closes as $company) {
+            $robot->receivables($company, '2026-12-01', [RobotBatches::receivable()]);
+        }
 
         foreach ($specs as $index => [$company, $invoice, $number, $paidOn, $createdAt, $cancelled]) {
             $created = CarbonImmutable::parse($createdAt, 'America/Bogota');
@@ -51,12 +57,17 @@ dataset('invoice payments', [
 
         return app(InvoicePayments::class);
     }],
-    'the fake' => [function (array $specs): InvoicePayments {
+    'the fake' => [function (array $specs, array $closes = [CompanyCode::SGX, CompanyCode::SDC]): InvoicePayments {
         $fake = new FakeInvoicePayments;
+
+        foreach ($closes as $company) {
+            $fake->closeTakenAt($company, 2026, 11, CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'));
+        }
 
         foreach ($specs as [$company, $invoice, $number, $paidOn, $createdAt, $cancelled]) {
             $fake->add($company, new InvoicePayment(
                 invoiceNumber: $invoice,
+                clientCode: 'C900123456',
                 paymentNumber: $number,
                 line: 0,
                 paidOn: CarbonImmutable::parse($paidOn, 'America/Bogota'),
@@ -70,21 +81,16 @@ dataset('invoice payments', [
 ]);
 
 /**
- * The payment numbers appliedTo() returns for the close of 2026-11-30.
+ * The payment numbers the November circularization subtracts.
  *
  * @param  list<string>  $invoices
  * @return list<int>
  */
-function closePaymentNumbers(InvoicePayments $payments, array $invoices, CompanyCode $company = CompanyCode::SGX): array
+function novemberPaymentNumbers(InvoicePayments $payments, array $invoices, CompanyCode $company = CompanyCode::SGX): array
 {
     return array_map(
         fn (InvoicePayment $payment): int => $payment->paymentNumber,
-        $payments->appliedTo(
-            $company,
-            $invoices,
-            CarbonImmutable::parse('2026-11-30', 'America/Bogota'),
-            CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'),
-        ),
+        $payments->appliedAfterClose($company, $invoices, 2026, 11),
     );
 }
 
@@ -95,14 +101,14 @@ it('gives the payments made by the close and created after the snapshot', functi
         paymentSpec('1202', 5002, '2026-11-30', '2026-12-01 00:02:01'),
     ]);
 
-    expect(closePaymentNumbers($payments, ['1201', '1202']))->toBe([5001, 5002, 5003]);
+    expect(novemberPaymentNumbers($payments, ['1201', '1202']))->toBe([5001, 5002, 5003]);
 })->with('invoice payments');
 
 it('leaves out what the snapshot already had, what came after the close and what was cancelled', function (Closure $holding) {
     $payments = $holding([
         // Created before the snapshot: the snapshot already subtracted it.
         paymentSpec('1201', 5001, '2026-11-30', '2026-11-30 16:00:00'),
-        // Created at the very moment of the snapshot: not after it.
+        // Created at the very moment the snapshot was received: not after it.
         paymentSpec('1201', 5002, '2026-11-30', '2026-12-01 00:02:00'),
         // Dated after the close: it belongs to December.
         paymentSpec('1201', 5003, '2026-12-01', '2026-12-01 14:00:00'),
@@ -112,12 +118,19 @@ it('leaves out what the snapshot already had, what came after the close and what
         paymentSpec('1201', 5006, company: CompanyCode::SDC),
     ]);
 
-    expect(closePaymentNumbers($payments, ['1201']))->toBe([])
-        ->and(closePaymentNumbers($payments, ['1201'], CompanyCode::SDC))->toBe([5006]);
+    expect(novemberPaymentNumbers($payments, ['1201']))->toBe([])
+        ->and(novemberPaymentNumbers($payments, ['1201'], CompanyCode::SDC))->toBe([5006]);
 })->with('invoice payments');
 
-it('gives nothing for an empty list of invoices', function (Closure $holding) {
-    $payments = $holding([paymentSpec('1201', 5001)]);
+it('gives nothing without the closing snapshot of the month, or for no invoices', function (Closure $holding) {
+    $payments = $holding([paymentSpec('1201', 5001), paymentSpec('1201', 5002, company: CompanyCode::SDC)], [CompanyCode::SGX]);
 
-    expect(closePaymentNumbers($payments, []))->toBe([]);
+    expect(novemberPaymentNumbers($payments, []))->toBe([])
+        ->and(novemberPaymentNumbers($payments, ['1201'], CompanyCode::SDC))->toBe([])
+        ->and($payments->appliedAfterClose(CompanyCode::SGX, ['1201'], 2026, 10))->toBe([]);
+})->with('invoice payments');
+
+it('refuses a month out of range', function (Closure $holding) {
+    expect(fn () => $holding([])->appliedAfterClose(CompanyCode::SGX, ['1201'], 2026, 13))
+        ->toThrow(InvalidArgumentException::class);
 })->with('invoice payments');

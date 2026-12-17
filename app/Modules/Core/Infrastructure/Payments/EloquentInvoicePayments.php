@@ -6,21 +6,32 @@ use App\Modules\Core\Contracts\Data\InvoicePayment;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\InvoicePayments;
 use App\Modules\Core\Infrastructure\Persistence\SapPaymentRecord;
+use App\Modules\Core\Infrastructure\Portfolio\ClosingSnapshot;
 use Carbon\CarbonImmutable;
 
 /**
- * InvoicePayments over sap_payments (ImportSapPayments). Dates are compared
- * in Bogotá: paid_on is a calendar day and sap_created_at Bogotá wall time.
+ * InvoicePayments over sap_payments (ImportSapPayments). The closing
+ * snapshot is ClosingSnapshot::find(), and "after it" means after its
+ * created_at, when Core received it. Dates are compared in Bogotá: paid_on
+ * is a calendar day and sap_created_at Bogotá wall time.
  */
 final class EloquentInvoicePayments implements InvoicePayments
 {
-    private const string TIMEZONE = 'America/Bogota';
+    private const string TIMEZONE = ClosingSnapshot::TIMEZONE;
 
     /** Invoice numbers per query, to keep the IN list short. */
     private const int CHUNK = 500;
 
-    public function appliedTo(CompanyCode $company, array $invoiceNumbers, CarbonImmutable $onOrBefore, CarbonImmutable $createdAfter): array
+    public function appliedAfterClose(CompanyCode $company, array $invoiceNumbers, int $year, int $month): array
     {
+        $snapshot = ClosingSnapshot::find($company, $year, $month);
+
+        if ($snapshot === null || $invoiceNumbers === []) {
+            return [];
+        }
+
+        $lastDay = ClosingSnapshot::closingDate($snapshot)->format('Y-m-d');
+        $takenAt = $snapshot->created_at->setTimezone(self::TIMEZONE)->format('Y-m-d H:i:s');
         $payments = [];
 
         foreach (array_chunk(array_values(array_unique($invoiceNumbers)), self::CHUNK) as $numbers) {
@@ -28,14 +39,15 @@ final class EloquentInvoicePayments implements InvoicePayments
                 ->where('company', $company)
                 ->whereIn('invoice_number', $numbers)
                 ->where('cancelled', false)
-                ->where('paid_on', '<=', $onOrBefore->setTimezone(self::TIMEZONE)->format('Y-m-d'))
+                ->where('paid_on', '<=', $lastDay)
                 ->whereNotNull('sap_created_at')
-                ->where('sap_created_at', '>', $createdAfter->setTimezone(self::TIMEZONE)->format('Y-m-d H:i:s'))
+                ->where('sap_created_at', '>', $takenAt)
                 ->get();
 
             foreach ($rows as $row) {
                 $payments[] = new InvoicePayment(
                     invoiceNumber: (string) $row->invoice_number,
+                    clientCode: $row->client_code,
                     paymentNumber: $row->payment_number,
                     line: $row->line,
                     paidOn: CarbonImmutable::parse($row->paid_on->format('Y-m-d'), self::TIMEZONE),

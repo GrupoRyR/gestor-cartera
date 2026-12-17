@@ -17,22 +17,22 @@ use Tests\Modules\Core\Support\RobotBatches;
  */
 beforeEach(function () {
     $this->robot = RobotBatches::install($this->app);
+
+    // The closing snapshots of November, received at 2026-12-01 00:02.
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'));
+    $this->robot->receivables(CompanyCode::SGX, '2026-12-01', [RobotBatches::receivable()]);
+    $this->robot->receivables(CompanyCode::SDC, '2026-12-01', [RobotBatches::receivable()]);
 });
 
 /**
- * The payments of $company applied to invoice 1201, dated up to 2026-11-30
- * and created after the closing snapshot of 2026-12-01 00:02.
+ * The payments of $company applied to invoice 1201 that the November
+ * circularization subtracts.
  *
  * @return list<InvoicePayment>
  */
 function paymentsOf1201(CompanyCode $company = CompanyCode::SGX): array
 {
-    return app(InvoicePayments::class)->appliedTo(
-        $company,
-        ['1201'],
-        CarbonImmutable::parse('2026-11-30', 'America/Bogota'),
-        CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'),
-    );
+    return app(InvoicePayments::class)->appliedAfterClose($company, ['1201'], 2026, 11);
 }
 
 it('keeps the SAP payments of both companies from the recaudos batch', function (CompanyCode $company) {
@@ -42,6 +42,7 @@ it('keeps the SAP payments of both companies from the recaudos batch', function 
 
     expect($payments)->toHaveCount(1)
         ->and($payments[0]->invoiceNumber)->toBe('1201')
+        ->and($payments[0]->clientCode)->toBe('C900123456')
         ->and($payments[0]->paymentNumber)->toBe(5001)
         ->and($payments[0]->line)->toBe(0)
         ->and($payments[0]->paidOn->format('Y-m-d'))->toBe('2026-11-30')

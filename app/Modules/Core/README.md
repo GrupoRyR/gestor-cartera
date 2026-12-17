@@ -402,12 +402,14 @@ Los pagos recibidos de SAP (`ORCT` + `RCT2`) aplicados a facturas, del lote `rec
 - Dos importaciones de la misma empresa nunca corren a la vez (candado `sap-payments-import:SGX` o `:SDC`).
 - Un lote vacío no hace nada.
 
-**Contrato** `Contracts\InvoicePayments::appliedTo($company, $invoiceNumbers, $onOrBefore, $createdAfter)` (`Infrastructure\Payments\EloquentInvoicePayments`; en pruebas `Tests\Fakes\FakeInvoicePayments`): los pagos de esas facturas de la empresa con fecha hasta `$onOrBefore` (día de Bogotá, incluido), creados en SAP después de `$createdAfter` y no anulados, ordenados por fecha, número de pago y línea. Un pago sin hora de creación no cuenta. Cada `InvoicePayment` trae factura, número de pago, línea, fecha, valor aplicado y `createdAt`. No filtra por usuario: autoriza quien llama.
+**Contrato** `Contracts\InvoicePayments::appliedAfterClose($company, $invoiceNumbers, $year, $month)` (`Infrastructure\Payments\EloquentInvoicePayments`; en pruebas `Tests\Fakes\FakeInvoicePayments`, con `closeTakenAt()` para la foto): los pagos de esas facturas de la empresa con fecha hasta el último día del mes (Bogotá, incluido), creados en SAP después de que Core recibió la foto del cierre de ese mes (`Portfolio\ClosingSnapshot::find()`, su `created_at`) y no anulados, ordenados por fecha, número de pago y línea. Sin foto del cierre, o sin facturas, devuelve `[]`; un mes fuera de 1 a 12 lanza `InvalidArgumentException`. Un pago sin hora de creación no cuenta. Cada `InvoicePayment` trae factura, código del cliente, número de pago, línea, fecha, valor aplicado y `createdAt`. No filtra por usuario: autoriza quien llama.
 
 Límites que debe conocer quien lo use (la circularización, P-2):
 
 - **Por factura, no por cuota.** SAP aplica cada pago a una cuota (`RCT2.InstId`), pero el lote no la trae: con una factura a cuotas, el pago se resta de la factura completa.
 - **Sin relleno histórico.** Core solo tiene los pagos de los lotes que llegaron. Mientras `recaudos` no esté en `ETL_LOTES` del robot, la tabla queda vacía; cuando se agregue, los pagos anteriores a su primera ventana no aparecen.
+- **Misma factura, otra serie.** SAP numera las facturas por serie, así que dos clientes pueden tener la misma factura 1201. Cruza por factura **y** cliente (`clientCode`).
+- **La foto se mide al recibirla.** La regla compara con la hora en que Core recibió la foto (00:02 en noviembre), no con la hora en que el robot la extrajo: un pago creado en SAP en ese minuto no se resta. A medianoche nadie aplica pagos.
 - **Anulaciones fuera de la ventana.** Si SAP anula un pago que ya salió de la ventana del robot, Core lo sigue viendo vigente. Es raro y se aceptó como riesgo bajo.
 
 ## CarteraRepository

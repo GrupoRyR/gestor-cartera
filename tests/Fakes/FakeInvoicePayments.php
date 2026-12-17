@@ -6,10 +6,13 @@ use App\Modules\Core\Contracts\Data\InvoicePayment;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\InvoicePayments;
 use Carbon\CarbonImmutable;
+use InvalidArgumentException;
 
 /**
- * In-memory InvoicePayments: add() the SAP payments, appliedTo() filters
- * them as Core does (InvoicePaymentsTest runs the same cases on both).
+ * In-memory InvoicePayments: add() the SAP payments and closeTakenAt() the
+ * moment each closing snapshot was received; appliedAfterClose() filters as
+ * Core does (InvoicePaymentsTest runs the same cases on both). A month
+ * without closeTakenAt() has no closing snapshot.
  */
 final class FakeInvoicePayments implements InvoicePayments
 {
@@ -17,6 +20,9 @@ final class FakeInvoicePayments implements InvoicePayments
 
     /** @var list<array{CompanyCode, InvoicePayment, bool}> */
     private array $payments = [];
+
+    /** @var array<string, CarbonImmutable> By "{company}-{year}-{month}". */
+    private array $closes = [];
 
     /**
      * Stores $payment of $company; a cancelled one is never returned.
@@ -28,9 +34,29 @@ final class FakeInvoicePayments implements InvoicePayments
         return $this;
     }
 
-    public function appliedTo(CompanyCode $company, array $invoiceNumbers, CarbonImmutable $onOrBefore, CarbonImmutable $createdAfter): array
+    /**
+     * The closing snapshot of $month of $year for $company was received at $takenAt.
+     */
+    public function closeTakenAt(CompanyCode $company, int $year, int $month, CarbonImmutable $takenAt): self
     {
-        $lastDay = $onOrBefore->setTimezone(self::TIMEZONE)->format('Y-m-d');
+        $this->closes["{$company->value}-{$year}-{$month}"] = $takenAt;
+
+        return $this;
+    }
+
+    public function appliedAfterClose(CompanyCode $company, array $invoiceNumbers, int $year, int $month): array
+    {
+        if ($month < 1 || $month > 12) {
+            throw new InvalidArgumentException("The month must be between 1 and 12, {$month} given.");
+        }
+
+        $takenAt = $this->closes["{$company->value}-{$year}-{$month}"] ?? null;
+
+        if ($takenAt === null || $invoiceNumbers === []) {
+            return [];
+        }
+
+        $lastDay = CarbonImmutable::create($year, $month, 1, 0, 0, 0, self::TIMEZONE)->endOfMonth()->format('Y-m-d');
         $matching = [];
 
         foreach ($this->payments as [$owner, $payment, $cancelled]) {
@@ -38,7 +64,7 @@ final class FakeInvoicePayments implements InvoicePayments
                 && ! $cancelled
                 && in_array($payment->invoiceNumber, $invoiceNumbers, true)
                 && $payment->paidOn->setTimezone(self::TIMEZONE)->format('Y-m-d') <= $lastDay
-                && $payment->createdAt->greaterThan($createdAfter)) {
+                && $payment->createdAt->greaterThan($takenAt)) {
                 $matching[] = $payment;
             }
         }
