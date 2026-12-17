@@ -24,8 +24,18 @@
 -- VALIDAR CON DATOS REALES: solo se toman aplicaciones a facturas (InvType 13).
 --   Quedan fuera las aplicaciones a facturas de anticipo (203), asientos (30)
 --   y notas credito (14); confirmar que el informe actual tampoco las cuenta.
+-- VALIDAR CON DATOS REALES: solo Canceled = 'Y' se entrega como anulado. Si
+--   SAP registra reversas como documentos con Canceled = 'C', llegan como
+--   vigentes: el diagnostico de U-1 debe buscar filas de ORCT con
+--   Canceled = 'C'. Core ya deja fuera de la circularizacion las lineas con
+--   "Valor aplicado" cero o negativo.
 --
 -- Valores de "Estado pago": anulado | vigente
+--
+-- "Fecha creación" y "Hora creación" dicen cuando se creo el pago en SAP
+-- (ORCT."CreateDate" y ORCT."CreateTS"). Core las usa para restar de la foto
+-- del cierre solo los pagos creados despues de ella: los anteriores ya estaban
+-- descontados en la foto.
 SELECT
     T0."DocEntry"                                               AS "DocEntry pago",
     T0."DocNum"                                                 AS "Número pago",
@@ -61,7 +71,11 @@ SELECT
     -- VALIDAR CON DATOS REALES: el informe trae una comision calculada por SAP
     -- como control ("Vlr Comisión Asesor"), pero no se conoce su origen en B1
     -- (OSLP."Commission" es un porcentaje, no un valor). Va en NULL.
-    CAST(NULL AS DECIMAL(19,2))                                 AS "Comisión SAP"
+    CAST(NULL AS DECIMAL(19,2))                                 AS "Comisión SAP",
+    T0."CreateDate"                                             AS "Fecha creación",
+    -- VALIDAR CON DATOS REALES: CreateTS es un entero HHMMSS en hora local del
+    -- servidor de SAP (Bogota); confirmar que no llegue como HHMM.
+    T0."CreateTS"                                               AS "Hora creación"
 FROM "ORCT" T0
 INNER JOIN "RCT2" T1 ON T1."DocNum"   = T0."DocEntry"
 LEFT  JOIN "OINV" T2 ON T2."DocEntry" = T1."DocEntry"

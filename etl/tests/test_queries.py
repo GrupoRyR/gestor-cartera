@@ -72,6 +72,16 @@ class CuentasPorCobrarTest(unittest.TestCase):
         crudo = (config.QUERIES_DIR / "asesores.sql").read_text(encoding="utf-8")
         self.assertEqual(leer_query("asesores.sql", "SDC"), crudo)
 
+    def test_los_recaudos_corren_igual_en_las_dos_empresas(self):
+        # recaudos.sql solo usa tablas estandar de B1 (ORCT, RCT2, OINV, OSLP):
+        # nada propio de una empresa, asi que no lleva marcador.
+        crudo = (config.QUERIES_DIR / "recaudos.sql").read_text(encoding="utf-8")
+        self.assertNotIn("recaudos.sql", config.CONSULTAS_POR_EMPRESA)
+        self.assertNotIn('"U_', crudo)
+        for empresa in config.EMPRESAS:
+            with self.subTest(empresa=empresa):
+                self.assertEqual(leer_query("recaudos.sql", empresa), crudo)
+
 
 def _sin_comentarios(sql: str) -> str:
     return "\n".join(l.split("--", 1)[0] for l in sql.splitlines())
