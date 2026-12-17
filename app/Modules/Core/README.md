@@ -409,7 +409,7 @@ Límites que debe conocer quien lo use (la circularización, P-2):
 - **Por factura, no por cuota.** SAP aplica cada pago a una cuota (`RCT2.InstId`), pero el lote no la trae: con una factura a cuotas, el pago se resta de la factura completa.
 - **Sin relleno histórico.** Core solo tiene los pagos de los lotes que llegaron. Mientras `recaudos` no esté en `ETL_LOTES` del robot, la tabla queda vacía; cuando se agregue, los pagos anteriores a su primera ventana no aparecen.
 - **Misma factura, otra serie.** SAP numera las facturas por serie, así que dos clientes pueden tener la misma factura 1201. Cruza por factura **y** cliente (`clientCode`).
-- **La foto se mide al recibirla.** La regla compara con la hora en que Core recibió la foto (00:02 en noviembre), no con la hora en que el robot la extrajo: un pago creado en SAP en ese minuto no se resta. A medianoche nadie aplica pagos.
+- **La foto se mide al recibirla.** «Después de la foto» se compara con `portfolio_loads.created_at`, la hora en que Core recibió la carga (00:02 en noviembre), no con la hora en que el robot consultó SAP. El robot consulta hacia las 00:00 y la carga puede tardar hasta unos 30 minutos en llegar. Un pago creado en SAP en ese intervalo no está descontado en la foto y `appliedAfterClose` tampoco lo devuelve, así que esa factura sale en la circularización con saldo de más. El arreglo de fondo es que el robot mande la hora de extracción con la carga; no se hace por ahora.
 - **Pagos con fecha anterior a la ventana.** La ventana del robot es el mes en curso más los últimos 7 días del anterior, por `ORCT.DocDate`. Un pago con fecha anterior a esa ventana nunca llega, aunque SAP lo cree después del cierre: por ejemplo, un pago con fecha 11-20 registrado en SAP el 12-10 no se resta de la circularización de noviembre.
 - **Anulaciones fuera de la ventana.** Si SAP anula un pago que ya salió de la ventana del robot, Core lo sigue viendo vigente. Es raro y se aceptó como riesgo bajo.
 
@@ -758,6 +758,12 @@ Solo para administradores: el permiso `core.team.manage`, que `CorePermissionSee
 | `core.user.deleted` | Borrado lógico. | `name` y `email`. |
 | `core.user.restored` | Restauración, con el botón o desde «Nuevo usuario». | `name` y `email`. |
 | `core.advisor.linked`, `core.advisor.unlinked` | Por cada asesor que el formulario vincula o desvincula (sujeto `advisor`). | `user_id` con `old` y `new`; el `context` agrega `company` y `code`. |
+
+## Soportes al cierre
+
+`Contracts\PaymentReceipts` es un contrato nuevo de Core para la circularización de fin de mes: `byClose(empresa, fecha)` da los soportes de pago de la empresa con fecha de pago igual o anterior al día de la fecha en Bogotá (la hora y la zona no cuentan), pendientes o aplicados, nunca rechazados, ordenados por fecha de pago y luego por id. Cada `Contracts\Data\PaymentReceipt` trae el cliente (id de Core y código de SAP), el valor, la fecha de pago, el estado (`Contracts\Enums\PaymentReceiptStatus`), cuándo lo aplicó la analista y los números de las facturas que cubre. Cobro los cruza con las facturas que siguen en el correo para que cartera revise por qué SAP no aplicó esos pagos.
+
+Lo implementa Soportes (`EloquentPaymentReceipts`, registrado en su proveedor); las pruebas usan `Tests\Fakes\FakePaymentReceipts`, también en `ContractFakes` como `paymentReceipts`. No filtra por usuario: quien lo llama autoriza.
 
 ## Pendientes
 

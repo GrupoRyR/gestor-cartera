@@ -28,6 +28,14 @@ interface InvoicePayments
      * out. [] when the month has no closing snapshot or the list is empty.
      * Ordered by payment date, payment number and line.
      *
+     * Known limit: "after the snapshot" is measured against when Core
+     * received it (portfolio_loads.created_at), not when the robot queried
+     * SAP, which happens around 00:00 with up to about 30 minutes before
+     * reception. A payment created in SAP in that gap is neither in the
+     * snapshot nor returned here, so its invoice keeps too high a balance.
+     * The real fix is for the robot to send its extraction time with the
+     * load; not done yet.
+     *
      * @param  list<string>  $invoiceNumbers  Invoice numbers, as Invoice::$documentNumber with document type 13.
      * @return list<InvoicePayment>
      *
