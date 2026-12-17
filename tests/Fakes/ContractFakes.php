@@ -9,6 +9,7 @@ use App\Modules\Core\Contracts\CompromisoService;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\GestionLogger;
 use App\Modules\Core\Contracts\IngestaSink;
+use App\Modules\Core\Contracts\InvoicePayments;
 use App\Modules\Core\Contracts\MailboxReader;
 use App\Modules\Core\Contracts\MailRunResultsProvider;
 use App\Modules\Core\Contracts\MailSender;
@@ -41,6 +42,7 @@ final readonly class ContractFakes
         public FakeRecaudoProvider $recaudo,
         public FakeMailRunResultsProvider $mailRuns,
         public FakeAvisoService $avisos,
+        public FakeInvoicePayments $invoicePayments,
     ) {}
 
     /**
@@ -63,6 +65,7 @@ final readonly class ContractFakes
             recaudo: new FakeRecaudoProvider,
             mailRuns: new FakeMailRunResultsProvider,
             avisos: new FakeAvisoService,
+            invoicePayments: new FakeInvoicePayments,
         );
 
         $app->instance(CurrentCompany::class, $fakes->currentCompany);
@@ -76,6 +79,7 @@ final readonly class ContractFakes
         $app->instance(RecaudoProvider::class, $fakes->recaudo);
         $app->instance(MailRunResultsProvider::class, $fakes->mailRuns);
         $app->instance(AvisoService::class, $fakes->avisos);
+        $app->instance(InvoicePayments::class, $fakes->invoicePayments);
 
         return $fakes;
     }

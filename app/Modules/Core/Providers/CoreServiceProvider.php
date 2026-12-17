@@ -21,6 +21,7 @@ use App\Modules\Core\Contracts\CompromisoService;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Events\BatchAccepted;
 use App\Modules\Core\Contracts\GestionLogger;
+use App\Modules\Core\Contracts\InvoicePayments;
 use App\Modules\Core\Http\Middleware\ContentSecurityPolicy;
 use App\Modules\Core\Http\Middleware\EnsureCompanyFeature;
 use App\Modules\Core\Http\Middleware\EnsureUserIsActive;
@@ -33,7 +34,9 @@ use App\Modules\Core\Infrastructure\Companies\SessionCurrentCompany;
 use App\Modules\Core\Infrastructure\Ingest\ImportAdvisors;
 use App\Modules\Core\Infrastructure\Ingest\ImportContacts;
 use App\Modules\Core\Infrastructure\Ingest\ImportReceivablesSnapshot;
+use App\Modules\Core\Infrastructure\Ingest\ImportSapPayments;
 use App\Modules\Core\Infrastructure\Notices\EloquentAvisoService;
+use App\Modules\Core\Infrastructure\Payments\EloquentInvoicePayments;
 use App\Modules\Core\Infrastructure\Persistence\AdvisorRecord;
 use App\Modules\Core\Infrastructure\Persistence\CompanyRecord;
 use App\Modules\Core\Infrastructure\Portfolio\EloquentCarteraRepository;
@@ -89,6 +92,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         $this->app->scoped(ClientStatusService::class, EloquentClientStatusService::class);
         $this->app->scoped(ClientAssignmentService::class, EloquentClientAssignmentService::class);
         $this->app->scoped(CompromisoService::class, EloquentCompromisoService::class);
+        $this->app->scoped(InvoicePayments::class, EloquentInvoicePayments::class);
 
         // One for the whole process: the link resolvers modules register in
         // bootModule() must survive the request and every job of a worker.
@@ -117,11 +121,13 @@ final class CoreServiceProvider extends ModuleServiceProvider
         RateLimiter::for('core-auth', fn (Request $request): Limit => Limit::perMinute(20)
             ->by($request->ip().'|'.$request->path()));
 
-        // The robot batches Core consumes: cartera snapshots, SAP advisors and
-        // client contacts. The listeners are queued, and only for their own dataset.
+        // The robot batches Core consumes: cartera snapshots, SAP advisors,
+        // client contacts and SAP payments (recaudos). The listeners are
+        // queued, and only for their own dataset.
         Event::listen(BatchAccepted::class, ImportReceivablesSnapshot::class);
         Event::listen(BatchAccepted::class, ImportAdvisors::class);
         Event::listen(BatchAccepted::class, ImportContacts::class);
+        Event::listen(BatchAccepted::class, ImportSapPayments::class);
 
         // company.feature:<name>: 404 unless a company in view has the
         // feature (core.companies.<CODE>.features).
