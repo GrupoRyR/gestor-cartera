@@ -335,13 +335,14 @@ Core es dueño de las entidades compartidas, así que sus tablas no llevan prefi
 
 ## Importación del robot
 
-Ingesta guarda cada lote del robot (o de una carga manual) y despacha `BatchAccepted` una vez por lote aceptado (`docs/arquitectura.md` §6.9). Core lo escucha con tres listeners, registrados en `bootModule()`. Los tres van a la cola y solo se encolan para su lote (`shouldQueue()`): los demás lotes no crean trabajos.
+Ingesta guarda cada lote del robot (o de una carga manual) y despacha `BatchAccepted` una vez por lote aceptado (`docs/arquitectura.md` §6.9). Core lo escucha con cuatro listeners, registrados en `bootModule()`. Los cuatro van a la cola y solo se encolan para su lote (`shouldQueue()`): los demás lotes no crean trabajos.
 
 | Lote | Listener (`Infrastructure\Ingest\`) | Qué hace |
 |---|---|---|
 | `cartera` | `ImportReceivablesSnapshot` | Guarda la instantánea con sus partidas, crea o actualiza los clientes y recalcula el saldo y el estado de todos los clientes de la empresa. |
 | `asesores` | `ImportAdvisors` | Actualiza los asesores de SAP de la empresa y desactiva los que no llegan. Un lote sin ningún asesor válido se ignora: es una extracción fallida, no una empresa sin vendedores. |
 | `contactos` | `ImportContacts` | Reemplaza los contactos de SAP de los clientes vigentes de la empresa. Nunca toca los creados en la plataforma. |
+| `recaudos` | `ImportSapPayments` | Guarda los pagos de SAP aplicados a facturas, de SGX y SDC, y los acumula lote tras lote. Ver «Pagos de SAP». |
 
 **Cartera, paso a paso.** Todo va en una sola transacción: si algo falla, no queda nada a medias.
 
@@ -387,6 +388,30 @@ Solo se escriben los clientes cuyos valores cambian. Cuando cambia el estado de 
 **Cola en el hosting compartido.** Los listeners van a la cola `database`, que vacía la tarea de cada minuto (`docs/arquitectura.md` §10). La cartera se escribe por lotes (clientes y partidas de a 500, y el recálculo lee las partidas en una sola consulta), así que una instantánea de miles de filas tarda segundos. `ImportReceivablesSnapshot` tiene `$timeout = 300` y falla con la primera excepción (`$maxExceptions = 1`): la transacción se deshace y el trabajo queda en `failed_jobs`; `php artisan queue:retry` lo vuelve a correr sin duplicar nada. En pruebas la cola es `sync`: los listeners corren en el momento.
 
 **Un recálculo por empresa a la vez.** La importación comparte con `RecomputeCompanyStatuses` (pantalla Parámetros) un candado por empresa: `Application\Portfolio\CompanyStatusesLock`, llave `company-statuses:SGX` o `company-statuses:SDC`. Así una carga y un cambio de parámetros de la misma empresa nunca recalculan sus estados al mismo tiempo, mientras las dos empresas corren en paralelo. Si el candado está ocupado, la importación vuelve a la cola y se reintenta cada 60 segundos durante 30 minutos (`retryUntil()`); como es idempotente por `load_id`, reintentarla es seguro. Ver «Empresas y parámetros».
+
+## Pagos de SAP
+
+Los pagos recibidos de SAP (`ORCT` + `RCT2`) aplicados a facturas, del lote `recaudos` del robot (`etl/queries/recaudos.sql`), de las dos empresas. Sirven a la circularización: la foto del cierre ya descontó lo que SAP tenía aplicado a medianoche, así que solo falta restar los pagos con fecha hasta el cierre que SAP creó **después** de la foto. Comisiones guarda el mismo lote aparte, solo de SGX.
+
+**Tabla `sap_payments`** (`Infrastructure\Persistence\SapPaymentRecord`): una fila por empresa, pago (`payment_entry`, el `DocEntry`) y línea. Guarda el número de pago, la fecha del pago (`paid_on`), si está anulado, el número de factura (`invoice_number`, el mismo `document_number` de las partidas con tipo 13), el cliente, el valor aplicado con IVA y cuándo se creó el pago en SAP (`sap_created_at`, hora de Bogotá, de `fecha_creacion` y `hora_creacion` HHMMSS; `null` si no llegó o no es una hora válida).
+
+**Importación** (`Infrastructure\Ingest\ImportSapPayments`):
+
+- Cada lote es una ventana (el mes en curso más los últimos 7 días del anterior), no una foto: las filas se actualizan con *upsert* y nunca se borran. Un pago que una ventana nueva ya no trae queda como se vio la última vez.
+- Un pago que vuelve anulado deja de contar. Una fila escrita por un lote más nuevo nunca la pisa uno más viejo que se reintenta tarde.
+- Dos importaciones de la misma empresa nunca corren a la vez (candado `sap-payments-import:SGX` o `:SDC`).
+- Un lote vacío no hace nada.
+
+**Contrato** `Contracts\InvoicePayments::appliedAfterClose($company, $invoiceNumbers, $year, $month)` (`Infrastructure\Payments\EloquentInvoicePayments`; en pruebas `Tests\Fakes\FakeInvoicePayments`, con `closeTakenAt()` para la foto): los pagos de esas facturas de la empresa con fecha hasta el último día del mes (Bogotá, incluido), creados en SAP después de que Core recibió la foto del cierre de ese mes (`Portfolio\ClosingSnapshot::find()`, su `created_at`), no anulados y con valor aplicado mayor que cero (las reversas, en cero o negativas, se guardan pero no se devuelven), ordenados por fecha, número de pago y línea. Sin foto del cierre, o sin facturas, devuelve `[]`; un mes fuera de 1 a 12 lanza `InvalidArgumentException`. Un pago sin hora de creación no cuenta. Cada `InvoicePayment` trae factura, código del cliente, número de pago, línea, fecha, valor aplicado y `createdAt`. No filtra por usuario: autoriza quien llama.
+
+Límites que debe conocer quien lo use (la circularización, P-2):
+
+- **Por factura, no por cuota.** SAP aplica cada pago a una cuota (`RCT2.InstId`), pero el lote no la trae: con una factura a cuotas, el pago se resta de la factura completa.
+- **Sin relleno histórico.** Core solo tiene los pagos de los lotes que llegaron. Mientras `recaudos` no esté en `ETL_LOTES` del robot, la tabla queda vacía; cuando se agregue, los pagos anteriores a su primera ventana no aparecen.
+- **Misma factura, otra serie.** SAP numera las facturas por serie, así que dos clientes pueden tener la misma factura 1201. Cruza por factura **y** cliente (`clientCode`).
+- **La foto se mide al recibirla.** La regla compara con la hora en que Core recibió la foto (00:02 en noviembre), no con la hora en que el robot la extrajo: un pago creado en SAP en ese minuto no se resta. A medianoche nadie aplica pagos.
+- **Pagos con fecha anterior a la ventana.** La ventana del robot es el mes en curso más los últimos 7 días del anterior, por `ORCT.DocDate`. Un pago con fecha anterior a esa ventana nunca llega, aunque SAP lo cree después del cierre: por ejemplo, un pago con fecha 11-20 registrado en SAP el 12-10 no se resta de la circularización de noviembre.
+- **Anulaciones fuera de la ventana.** Si SAP anula un pago que ya salió de la ventana del robot, Core lo sigue viendo vigente. Es raro y se aceptó como riesgo bajo.
 
 ## CarteraRepository
 

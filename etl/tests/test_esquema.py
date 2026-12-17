@@ -27,7 +27,7 @@ CONTRATO = {
         True,
     ),
     "recaudos": (
-        23,
+        25,
         {"doc_entry_pago", "numero_pago", "linea", "fecha_pago", "estado_pago",
          "tipo_documento", "doc_entry_factura", "codigo_cliente", "slp_code",
          "valor_aplicado", "valor_pagado_sin_iva"},
@@ -148,6 +148,21 @@ class ConsultasTest(unittest.TestCase):
             with self.subTest(lote=nombre):
                 self.assertIn(VENTANA, sql)
                 self.assertIn("<= CURRENT_DATE", sql)
+
+    def test_los_recaudos_dicen_cuando_se_creo_el_pago(self):
+        # Core resta de la foto del cierre solo los pagos creados despues de
+        # ella; sin estas columnas los guarda sin hora y no los resta.
+        columnas = {c.pg: c for c in esquema.RECAUDOS}
+        self.assertEqual(
+            [c.pg for c in esquema.RECAUDOS[-2:]], ["fecha_creacion", "hora_creacion"],
+        )
+        self.assertEqual(columnas["fecha_creacion"].tipo, esquema.FECHA)
+        self.assertEqual(columnas["hora_creacion"].tipo, ENTERO)
+        self.assertFalse(columnas["fecha_creacion"].requerida)
+        self.assertFalse(columnas["hora_creacion"].requerida)
+        codigo = _codigo("recaudos")
+        self.assertIn('T0."CreateDate" AS "Fecha creación"', codigo)
+        self.assertIn('T0."CreateTS" AS "Hora creación"', codigo)
 
     def test_las_consultas_nuevas_marcan_lo_que_falta_validar(self):
         for nombre in CONTRATO:

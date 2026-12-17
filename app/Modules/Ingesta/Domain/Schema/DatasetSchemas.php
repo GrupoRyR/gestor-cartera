@@ -200,6 +200,11 @@ final class DatasetSchemas
             self::column('Valor aplicado', 'valor_aplicado', ColumnType::Decimal2, required: true),
             self::column('Valor pagado sin IVA', 'valor_pagado_sin_iva', ColumnType::Decimal2, required: true),
             self::column('Comisión SAP', 'comision_sap', ColumnType::Decimal2),
+            // When the payment was created in SAP (ORCT.CreateDate, CreateTS as
+            // HHMMSS): Core subtracts from the closing snapshot only the
+            // payments created after it.
+            self::column('Fecha creación', 'fecha_creacion', ColumnType::Date),
+            self::column('Hora creación', 'hora_creacion', ColumnType::Integer),
         ];
     }
 
