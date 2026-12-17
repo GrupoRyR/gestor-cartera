@@ -24,6 +24,11 @@
 -- VALIDAR CON DATOS REALES: solo se toman aplicaciones a facturas (InvType 13).
 --   Quedan fuera las aplicaciones a facturas de anticipo (203), asientos (30)
 --   y notas credito (14); confirmar que el informe actual tampoco las cuenta.
+-- VALIDAR CON DATOS REALES: solo Canceled = 'Y' se entrega como anulado. Si
+--   SAP registra reversas como documentos con Canceled = 'C', llegan como
+--   vigentes: el diagnostico de U-1 debe buscar filas de ORCT con
+--   Canceled = 'C'. Core ya deja fuera de la circularizacion las lineas con
+--   "Valor aplicado" cero o negativo.
 --
 -- Valores de "Estado pago": anulado | vigente
 --

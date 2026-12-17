@@ -188,6 +188,7 @@ Cada punto está marcado en su consulta con `VALIDAR CON DATOS REALES`. Valídal
 - [ ] `slp_code`: es el vendedor de la factura, no el asignado hoy al cliente.
 - [ ] `comision_sap`: va en `NULL`; no se conoce su origen en Business One.
 - [ ] `hora_creacion`: `ORCT.CreateTS` debe llegar como HHMMSS en hora de Bogotá (por ejemplo `143052`), no como HHMM. Revisarlo con `--diagnostico` en SGX y SDC.
+- [ ] `estado_pago`: solo `Canceled = 'Y'` llega como `anulado`. En el diagnóstico de U-1, buscar filas de `ORCT` con `Canceled = 'C'` (reversas): hoy llegan como `vigente`. Core ya deja fuera de la circularización las líneas con valor aplicado cero o negativo.
 
 **cruces.sql** (toda la consulta está por validar)
 
