@@ -17,20 +17,20 @@ use Tests\Modules\Core\Support\RobotBatches;
  */
 
 /**
- * A payment as [company, invoice, payment number, paid on, created at, cancelled].
+ * A payment as [company, invoice, payment number, paid on, created at, cancelled, applied amount].
  *
- * @return array{CompanyCode, string, int, string, string, bool}
+ * @return array{CompanyCode, string, int, string, string, bool, string}
  */
-function paymentSpec(string $invoice, int $number, string $paidOn = '2026-11-30', string $createdAt = '2026-12-01 14:00:00', bool $cancelled = false, CompanyCode $company = CompanyCode::SGX): array
+function paymentSpec(string $invoice, int $number, string $paidOn = '2026-11-30', string $createdAt = '2026-12-01 14:00:00', bool $cancelled = false, CompanyCode $company = CompanyCode::SGX, string $amount = '1000.00'): array
 {
-    return [$company, $invoice, $number, $paidOn, $createdAt, $cancelled];
+    return [$company, $invoice, $number, $paidOn, $createdAt, $cancelled, $amount];
 }
 
 /**
  * Builds an InvoicePayments that holds $specs and, for each company in
  * $closes, the November closing snapshot, through Core or through the fake.
  *
- * @var array<string, Closure(list<array{CompanyCode, string, int, string, string, bool}>, list<CompanyCode>): InvoicePayments>
+ * @var array<string, Closure(list<array{CompanyCode, string, int, string, string, bool, string}>, list<CompanyCode>): InvoicePayments>
  */
 dataset('invoice payments', [
     'Core, from the robot batches' => [function (array $specs, array $closes = [CompanyCode::SGX, CompanyCode::SDC]): InvoicePayments {
@@ -41,7 +41,7 @@ dataset('invoice payments', [
             $robot->receivables($company, '2026-12-01', [RobotBatches::receivable()]);
         }
 
-        foreach ($specs as $index => [$company, $invoice, $number, $paidOn, $createdAt, $cancelled]) {
+        foreach ($specs as $index => [$company, $invoice, $number, $paidOn, $createdAt, $cancelled, $amount]) {
             $created = CarbonImmutable::parse($createdAt, 'America/Bogota');
             $robot->send(Dataset::Collections, $company, '2026-12-07', [RobotBatches::payment([
                 'doc_entry_pago' => 9000 + $index,
@@ -49,7 +49,7 @@ dataset('invoice payments', [
                 'numero_factura' => (int) $invoice,
                 'fecha_pago' => $paidOn,
                 'estado_pago' => $cancelled ? 'anulado' : 'vigente',
-                'valor_aplicado' => '1000.00',
+                'valor_aplicado' => $amount,
                 'fecha_creacion' => $created->format('Y-m-d'),
                 'hora_creacion' => (int) $created->format('His'),
             ])]);
@@ -64,14 +64,14 @@ dataset('invoice payments', [
             $fake->closeTakenAt($company, 2026, 11, CarbonImmutable::parse('2026-12-01 00:02:00', 'America/Bogota'));
         }
 
-        foreach ($specs as [$company, $invoice, $number, $paidOn, $createdAt, $cancelled]) {
+        foreach ($specs as [$company, $invoice, $number, $paidOn, $createdAt, $cancelled, $amount]) {
             $fake->add($company, new InvoicePayment(
                 invoiceNumber: $invoice,
                 clientCode: 'C900123456',
                 paymentNumber: $number,
                 line: 0,
                 paidOn: CarbonImmutable::parse($paidOn, 'America/Bogota'),
-                appliedAmount: 1000.0,
+                appliedAmount: (float) $amount,
                 createdAt: CarbonImmutable::parse($createdAt, 'America/Bogota'),
             ), $cancelled);
         }
@@ -120,6 +120,16 @@ it('leaves out what the snapshot already had, what came after the close and what
 
     expect(novemberPaymentNumbers($payments, ['1201']))->toBe([])
         ->and(novemberPaymentNumbers($payments, ['1201'], CompanyCode::SDC))->toBe([5006]);
+})->with('invoice payments');
+
+it('leaves out reversals: lines applying nothing or a negative amount', function (Closure $holding) {
+    $payments = $holding([
+        paymentSpec('1201', 5001, amount: '-1000.00'),
+        paymentSpec('1201', 5002, amount: '0.00'),
+        paymentSpec('1201', 5003, amount: '0.01'),
+    ]);
+
+    expect(novemberPaymentNumbers($payments, ['1201']))->toBe([5003]);
 })->with('invoice payments');
 
 it('gives nothing without the closing snapshot of the month, or for no invoices', function (Closure $holding) {

@@ -13,7 +13,8 @@ use Carbon\CarbonImmutable;
  * InvoicePayments over sap_payments (ImportSapPayments). The closing
  * snapshot is ClosingSnapshot::find(), and "after it" means after its
  * created_at, when Core received it. Dates are compared in Bogotá: paid_on
- * is a calendar day and sap_created_at Bogotá wall time.
+ * is a calendar day and sap_created_at Bogotá wall time. Lines applying
+ * nothing or a negative amount (reversals) are stored but never returned.
  */
 final class EloquentInvoicePayments implements InvoicePayments
 {
@@ -39,6 +40,7 @@ final class EloquentInvoicePayments implements InvoicePayments
                 ->where('company', $company)
                 ->whereIn('invoice_number', $numbers)
                 ->where('cancelled', false)
+                ->where('applied_amount', '>', 0)
                 ->where('paid_on', '<=', $lastDay)
                 ->whereNotNull('sap_created_at')
                 ->where('sap_created_at', '>', $takenAt)

@@ -23,7 +23,8 @@ interface InvoicePayments
      * The payments of $company applied to the given invoices, dated on or
      * before the last day of $month of $year (Bogotá) and created in SAP
      * after Core received the closing snapshot of that month, without
-     * cancelled ones. A payment whose creation time SAP did not send is left
+     * cancelled ones or lines applying nothing or a negative amount
+     * (reversals). A payment whose creation time SAP did not send is left
      * out. [] when the month has no closing snapshot or the list is empty.
      * Ordered by payment date, payment number and line.
      *

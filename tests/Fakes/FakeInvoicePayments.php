@@ -25,7 +25,8 @@ final class FakeInvoicePayments implements InvoicePayments
     private array $closes = [];
 
     /**
-     * Stores $payment of $company; a cancelled one is never returned.
+     * Stores $payment of $company; a cancelled one, or one applying nothing
+     * or a negative amount, is never returned.
      */
     public function add(CompanyCode $company, InvoicePayment $payment, bool $cancelled = false): self
     {
@@ -62,6 +63,7 @@ final class FakeInvoicePayments implements InvoicePayments
         foreach ($this->payments as [$owner, $payment, $cancelled]) {
             if ($owner === $company
                 && ! $cancelled
+                && $payment->appliedAmount > 0
                 && in_array($payment->invoiceNumber, $invoiceNumbers, true)
                 && $payment->paidOn->setTimezone(self::TIMEZONE)->format('Y-m-d') <= $lastDay
                 && $payment->createdAt->greaterThan($takenAt)) {
