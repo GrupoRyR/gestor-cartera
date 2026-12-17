@@ -11,13 +11,16 @@ use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Support\Formatting\DateFormat;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Throwable;
 
 /**
- * The bell notice Â«the circularization of the month is ready to reviewÂ»
+ * The bell notice «the circularization of the month is ready to review»
  * (cobro:circularizacion-lista). It goes to the active users with
  * cobro.manage assigned to the company, opens the company's preview, and
- * is resolved when the Â«Enviar circularizaciÃ³nÂ» button starts the run of
- * that month (ManualCircularization::start).
+ * is resolved when the «Enviar circularización» button starts the run of
+ * that month (ManualCircularization::start) or the emergency console
+ * command sends it. Superadmins (IT, every company without assignments)
+ * are not rung.
  */
 final class ReadyNotice
 {
@@ -58,9 +61,18 @@ final class ReadyNotice
         return true;
     }
 
+    /**
+     * Resolves the notice of $company for the month of $slot, once its run
+     * started. Bookkeeping only: a failure is reported, never thrown, so it
+     * cannot undo or hide a send.
+     */
     public function resolve(CompanyCode $company, CarbonImmutable $slot): void
     {
-        $this->avisos->resolve(self::key($company, $slot));
+        try {
+            $this->avisos->resolve(self::key($company, $slot));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

@@ -21,11 +21,11 @@ use Carbon\CarbonImmutable;
  * cartera that it is ready (cobro:circularizacion-lista), and the start
  * resolves that notice.
  *
- * It is the same run as the scheduled one: the slot of the month
- * (CircularizationRun::slotOf), so the unique company + kind + slot of
- * cobro_runs keeps it to one run a month and cobro:circularizacion skips
- * that company. It follows the scheduled rules: the closing snapshot, the
- * company's copies and exclusions (those active today) and the draft hold.
+ * It is the run of the month's slot (CircularizationRun::slotOf), so the
+ * unique company + kind + slot of cobro_runs keeps it to one run a month
+ * and cobro:circularizacion skips that company. It follows the run's
+ * rules: the closing snapshot, the company's copies and exclusions (those
+ * active today) and the draft hold.
  * Each start goes to the audit log ("cobro.circularization.manual_started",
  * with the company, the month and the cutoff; the logger adds the user).
  */
@@ -96,17 +96,22 @@ final class ManualCircularization
             return null;
         }
 
-        return $this->planner->start(
+        $run = $this->planner->start(
             $this->definition(), $send->company, $send->slot, $userId, $send->close, self::today(),
-            onSaved: function (Run $run) use ($send): void {
-                $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
-                    'company' => $send->company->value,
-                    'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
-                    'cutoff' => $send->close->toDateString(),
-                ]);
-                $this->notice->resolve($send->company, $send->slot);
-            },
+            onSaved: fn (Run $run) => $this->audit->record(self::AUDIT_ACTION, 'cobro_run', $run->id, context: [
+                'company' => $send->company->value,
+                'month' => $send->slot->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m'),
+                'cutoff' => $send->close->toDateString(),
+            ]),
         );
+
+        // After the run is saved, outside its transaction: the bell notice
+        // never decides whether the circularization goes out.
+        if ($run !== null) {
+            $this->notice->resolve($send->company, $send->slot);
+        }
+
+        return $run;
     }
 
     /**

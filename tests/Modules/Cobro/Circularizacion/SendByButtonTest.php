@@ -5,6 +5,7 @@ use App\Modules\Cobro\Circularizacion\Console\PrepareCircularizationCommand;
 use App\Modules\Cobro\Circularizacion\ReadyNotice;
 use App\Modules\Cobro\Database\Seeders\CobroPermissionSeeder;
 use App\Modules\Cobro\Infrastructure\Persistence\Run;
+use App\Modules\Core\Contracts\AvisoService;
 use App\Modules\Core\Contracts\Data\Aviso;
 use App\Modules\Core\Contracts\Data\Notice;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
@@ -160,6 +161,36 @@ it('resolves the notice when the button sends the circularization', function () 
     $this->artisan(PrepareCircularizationCommand::class)->assertSuccessful();
 
     $this->actingAs($analyst)->post('/cobro/circularizacion/SGX/enviar-ahora')->assertSessionHas('status');
+
+    $this->fakes->avisos->assertResolved('cobro.circularizacion.SGX.2026-12');
+});
+
+it('sends the circularization even when the notice cannot be resolved', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+    $analyst = cobroManagerOf(Role::PortfolioAnalyst, [CompanyCode::SGX], 'analista@segurex.com');
+    $this->app->instance(AvisoService::class, new class implements AvisoService
+    {
+        public function send(Aviso $aviso): void {}
+
+        public function resolve(string $key): int
+        {
+            throw new RuntimeException('The notices table is locked.');
+        }
+
+        public function linkUsing(string $kind, Closure $resolver): void {}
+    });
+
+    $this->actingAs($analyst)->post('/cobro/circularizacion/SGX/enviar-ahora')
+        ->assertSessionHas('status', 'Segurex Latam: circularización en cola para 2 clientes.');
+
+    expect(Run::query()->count())->toBe(1)
+        ->and($this->fakes->mail->sent())->toHaveCount(2);
+});
+
+it('resolves the notice when the console sends the circularization', function () {
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+
+    $this->artisan('cobro:circularizacion --empresa=SGX')->assertSuccessful();
 
     $this->fakes->avisos->assertResolved('cobro.circularizacion.SGX.2026-12');
 });
