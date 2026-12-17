@@ -24,8 +24,9 @@ use App\Support\Calendar\ColombianHolidays;
 use Carbon\CarbonImmutable;
 
 /**
- * 4.2: once a month (config cobro.circularizacion: the 5th business day at
- * 09:00, Bogotá time), each client with a balance gets the statement of
+ * 4.2: once a month (the slot of config cobro.circularizacion: the 5th
+ * business day at 09:00, Bogotá time; it goes out by the «Enviar
+ * circularización» button), each client with a balance gets the statement of
  * every open item in the closing snapshot of the month before
  * (CarteraRepository::closingSnapshot), in the format its company sends
  * today (cobro::circularizacion.estado-cartera). The mail copies (Cc) the
