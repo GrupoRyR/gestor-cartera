@@ -276,6 +276,7 @@
  * These rules outrank its html and :where() selectors and hand each property
  * back to the app's layers (revert-layer), so the screens look as they did
  * before the package (its 15 px base would shrink every rem by about 6 %).
+ * Elements with a ryr-* class keep the package styles: the adapters render them.
  */
 :root:root {
     font-family: revert-layer;
@@ -287,7 +288,7 @@
     overscroll-behavior-y: revert-layer;
 }
 
-:root :is(h1, h2, h3, p) {
+:root :is(h1, h2, h3, p):not([class*='ryr-']) {
     margin: revert-layer;
     font-size: revert-layer;
     line-height: revert-layer;
@@ -295,18 +296,41 @@
     letter-spacing: revert-layer;
 }
 
-:root :is(button, input, select, textarea) {
+:root :is(button, input, select, textarea):not([class*='ryr-']) {
     font: revert-layer;
     color: revert-layer;
+}
+
+/* Caller utilities that the unlayered .ryr-btn would override (layout menu, notice bell, kanban). */
+.ryr-btn.justify-start {
+    justify-content: flex-start;
+}
+
+.ryr-btn.justify-between {
+    justify-content: space-between;
+}
+
+.ryr-btn.px-3 {
+    padding-inline: 0.75rem;
+}
+
+.ryr-btn.absolute {
+    position: absolute;
 }
 
 :root :is(img, svg) {
     max-width: revert-layer;
 }
 
-:root :focus-visible {
+:root :focus-visible:not([class*='ryr-']) {
     outline: revert-layer;
     outline-offset: revert-layer;
+}
+
+/* An icon fills its <x-ui.icon> box, whether the package or the local set draws it (beats .ryr-icon and .ryr-btn svg). */
+span[data-icon] > svg {
+    width: 100%;
+    height: 100%;
 }
 
 /* Component contract: text that only screen readers announce (icon-only labels, sort hints, hidden captions). */

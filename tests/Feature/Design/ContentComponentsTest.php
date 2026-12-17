@@ -212,3 +212,23 @@ describe('<x-ui.alert>', function () {
         expect(fn () => $this->blade('<x-ui.alert tone="error">Falló</x-ui.alert>'))->toThrow(ViewException::class);
     });
 });
+
+describe('ryr/ui alert', function () {
+    it('renders the package alert with the matching variant', function (string $tone, string $variant) {
+        $alert = Html::parse((string) $this->blade('<x-ui.alert :tone="$tone">Listo</x-ui.alert>', ['tone' => $tone]))->one('//*[@data-tone]');
+
+        expect(explode(' ', $alert->getAttribute('class')))->toContain('ryr-alert', "ryr-alert--{$variant}");
+    })->with([
+        'info' => ['info', 'info'],
+        'success' => ['success', 'ok'],
+        'warning' => ['warning', 'warn'],
+        'danger' => ['danger', 'crit'],
+    ]);
+
+    it('keeps the content, title and body parts', function () {
+        $html = Html::parse((string) $this->blade('<x-ui.alert title="Carga incompleta">Faltan 3 archivos.</x-ui.alert>'));
+
+        expect($html->text('//*[@data-part="content"]/*[@data-part="title"]'))->toBe('Carga incompleta')
+            ->and($html->text('//*[@data-part="content"]/*[@data-part="body"]'))->toBe('Faltan 3 archivos.');
+    });
+});
