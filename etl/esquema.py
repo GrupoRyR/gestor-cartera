@@ -166,6 +166,10 @@ RECAUDOS: list[Columna] = [
     Columna("Valor aplicado",        "valor_aplicado",        NUMERO, requerida=True),
     Columna("Valor pagado sin IVA",  "valor_pagado_sin_iva",  NUMERO, requerida=True),
     Columna("Comisión SAP",          "comision_sap",          NUMERO),
+    # Cuando se creo el pago en SAP (ORCT.CreateDate y CreateTS, HHMMSS): Core
+    # resta de la foto del cierre solo los pagos creados despues de ella.
+    Columna("Fecha creación",        "fecha_creacion",        FECHA),
+    Columna("Hora creación",         "hora_creacion",         ENTERO),
 ]
 
 # Comisiones, reporte 4: una fila por linea de factura de una reconciliacion

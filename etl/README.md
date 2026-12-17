@@ -135,12 +135,12 @@ Cada lote es una consulta de `etl/queries` y su contrato de columnas en `etl/esq
 | `asesores` | `asesores.sql` | Core | `slp_code` | No: no se envía y se conserva la carga anterior |
 | `contactos` | `contactos_clientes.sql` | Core | `codigo_sn`, `contacto_id` | No |
 | `ventas` | `ventas.sql` | Comisiones | `tipo_objeto`, `doc_entry`, `linea` | Sí |
-| `recaudos` | `recaudos.sql` | Comisiones | `doc_entry_pago`, `linea` | Sí |
+| `recaudos` | `recaudos.sql` | Core (SGX y SDC, circularización) y Comisiones (SGX) | `doc_entry_pago`, `linea` | Sí |
 | `cruces` | `cruces.sql` | Comisiones | `numero_cruce`, `linea` | Sí |
 | `maestro_clientes` | `maestro_clientes.sql` | Comisiones | `codigo_cliente` | No |
 | `maestro_vendedores` | `maestro_vendedores.sql` | Comisiones | `slp_code` | No |
 
-Ventas, recaudos y cruces traen el mes en curso más los últimos 7 días del mes anterior, hasta hoy; incluyen los documentos anulados con su estado. Las notas crédito de ventas llegan con signo negativo. Los maestros traen todos los registros, activos o no.
+Ventas, recaudos y cruces traen el mes en curso más los últimos 7 días del mes anterior, hasta hoy; incluyen los documentos anulados con su estado. `recaudos.sql` no tiene nada propio de la empresa: corre igual en SGX y SDC. Trae también cuándo se creó cada pago en SAP (`fecha_creacion` y `hora_creacion`, entero HHMMSS), para que Core reste de la foto del cierre solo los pagos creados después de ella. La circularización necesita `recaudos` en `ETL_LOTES`. Las notas crédito de ventas llegan con signo negativo. Los maestros traen todos los registros, activos o no.
 
 ### Confirmado con Miguel
 
@@ -187,6 +187,7 @@ Cada punto está marcado en su consulta con `VALIDAR CON DATOS REALES`. Valídal
 - [ ] `fecha_factura`: es `DocDate`. Confirmar que no sea `TaxDate` y que coincida con ventas.
 - [ ] `slp_code`: es el vendedor de la factura, no el asignado hoy al cliente.
 - [ ] `comision_sap`: va en `NULL`; no se conoce su origen en Business One.
+- [ ] `hora_creacion`: `ORCT.CreateTS` debe llegar como HHMMSS en hora de Bogotá (por ejemplo `143052`), no como HHMM. Revisarlo con `--diagnostico` en SGX y SDC.
 
 **cruces.sql** (toda la consulta está por validar)
 
