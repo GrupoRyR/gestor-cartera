@@ -93,6 +93,28 @@ return [
         'en_cola' => '{1} :empresa: circularización en cola para 1 cliente.|[0,*] :empresa: circularización en cola para :total clientes.',
     ],
 
+    'revision' => [
+        'pagadas' => [
+            'titulo' => 'Pagadas hasta el cierre, aplicadas después de la foto',
+            'descripcion' => 'Pagos de SAP con fecha hasta el cierre que se aplicaron después de la foto. Ya están descontados: estas facturas salen del correo o muestran lo que falta.',
+            'vacio' => 'Ningún pago de SAP hasta el cierre quedó aplicado después de la foto.',
+            'total' => 'Total descontado:',
+        ],
+        'soportes' => [
+            'titulo' => 'Soportes hasta el cierre sin pago en SAP',
+            'descripcion' => 'Soportes con fecha hasta el cierre de clientes que siguen en la circularización, cuyas facturas siguen en el correo. Revisa por qué SAP no tiene el pago antes de enviar.',
+            'vacio' => 'No hay soportes hasta el cierre por revisar.',
+            'total' => 'Total de los soportes:',
+        ],
+        'columnas' => [
+            'factura' => 'Factura',
+            'facturas' => 'Facturas del soporte',
+            'pago' => 'Pago SAP',
+            'fecha' => 'Fecha de pago',
+            'descontado' => 'Descontado',
+        ],
+    ],
+
     'bitacora' => [
         'enviado' => 'Correo de :tipo enviado a :correos',
     ],

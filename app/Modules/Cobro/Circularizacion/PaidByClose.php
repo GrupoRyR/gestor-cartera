@@ -3,6 +3,7 @@
 namespace App\Modules\Cobro\Circularizacion;
 
 use App\Modules\Core\Contracts\Data\Invoice;
+use App\Modules\Core\Contracts\Data\InvoicePayment;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\InvoicePayments;
 use Carbon\CarbonImmutable;
@@ -34,24 +35,25 @@ final readonly class PaidByClose
 
     /**
      * The open items of each client after the payments made by $close, in
-     * the order given, without the items left at zero. Nothing changes when
-     * $close is not a month's last day or the month has no closing
-     * snapshot. One InvoicePayments call for all the clients.
+     * the order given, without the items left at zero, and what each payment
+     * line took off (client order, then invoice order, then payment order).
+     * Nothing changes when $close is not a month's last day or the month has
+     * no closing snapshot. One InvoicePayments call for all the clients.
      *
      * @param  array<int, array{code: string, items: list<Invoice>}>  $clients  By client id: the client code and its open items.
-     * @return array<int, list<Invoice>> By client id.
+     * @return array{items: array<int, list<Invoice>>, paid: list<PaidInvoice>} Items by client id.
      */
     public function subtract(CompanyCode $company, CarbonImmutable $close, array $clients): array
     {
-        $items = array_map(fn (array $client): array => $client['items'], $clients);
+        $result = ['items' => array_map(fn (array $client): array => $client['items'], $clients), 'paid' => []];
 
         if ($close->day !== $close->daysInMonth) {
-            return $items;
+            return $result;
         }
 
         $numbers = [];
 
-        foreach ($items as $open) {
+        foreach ($result['items'] as $open) {
             foreach ($open as $invoice) {
                 if ($invoice->documentType === self::INVOICE_TYPE) {
                     $numbers[$invoice->documentNumber] = true;
@@ -60,33 +62,34 @@ final readonly class PaidByClose
         }
 
         if ($numbers === []) {
-            return $items;
+            return $result;
         }
 
-        $paid = [];
+        // Each invoice's payment lines, in the contract's order.
+        $payments = [];
 
         foreach ($this->payments->appliedAfterClose($company, array_map('strval', array_keys($numbers)), $close->year, $close->month) as $payment) {
-            $key = self::key($payment->clientCode, $payment->invoiceNumber);
-            $paid[$key] = ($paid[$key] ?? 0) + self::cents($payment->appliedAmount);
+            $payments[self::key($payment->clientCode, $payment->invoiceNumber)][] = $payment;
         }
 
-        if ($paid === []) {
-            return $items;
+        if ($payments === []) {
+            return $result;
         }
 
         foreach ($clients as $clientId => $client) {
-            $items[$clientId] = self::apply($client['code'], $client['items'], $paid);
+            [$result['items'][$clientId], $paid] = self::apply($clientId, $client['code'], $client['items'], $payments);
+            array_push($result['paid'], ...$paid);
         }
 
-        return $items;
+        return $result;
     }
 
     /**
      * @param  list<Invoice>  $open
-     * @param  array<string, int>  $paid  Cents paid, by self::key().
-     * @return list<Invoice>
+     * @param  array<string, non-empty-list<InvoicePayment>>  $payments  By self::key().
+     * @return array{list<Invoice>, list<PaidInvoice>}
      */
-    private static function apply(string $clientCode, array $open, array $paid): array
+    private static function apply(int $clientId, string $clientCode, array $open, array $payments): array
     {
         // Indexes of each paid invoice's installments, oldest due date first.
         $installments = [];
@@ -94,42 +97,50 @@ final readonly class PaidByClose
         foreach ($open as $index => $invoice) {
             $key = self::key($clientCode, $invoice->documentNumber);
 
-            if ($invoice->documentType === self::INVOICE_TYPE && isset($paid[$key])) {
+            if ($invoice->documentType === self::INVOICE_TYPE && isset($payments[$key])) {
                 $installments[$key][] = $index;
             }
         }
 
         $balances = [];
+        $paid = [];
 
         foreach ($installments as $key => $indexes) {
             usort($indexes, fn (int $a, int $b): int => [$open[$a]->dueAt->getTimestamp(), $a] <=> [$open[$b]->dueAt->getTimestamp(), $b]);
-            $left = $paid[$key];
+
+            // An installment that owes nothing (over-applied) stays as it is.
+            $indexes = array_values(array_filter($indexes, fn (int $index): bool => self::cents($open[$index]->balance) > 0));
+            $owed = array_sum(array_map(fn (int $index): int => self::cents($open[$index]->balance), $indexes));
+            $left = 0;
+
+            foreach ($payments[$key] as $payment) {
+                $taken = min($owed - $left, self::cents($payment->appliedAmount));
+
+                if ($taken > 0) {
+                    $left += $taken;
+                    $paid[] = new PaidInvoice($clientId, $clientCode, $payment->invoiceNumber, $payment->paymentNumber, $payment->line, $payment->paidOn, $taken);
+                }
+            }
 
             foreach ($indexes as $index) {
                 $balance = self::cents($open[$index]->balance);
-
-                // An installment that owes nothing (over-applied) stays as it is.
-                if ($balance <= 0) {
-                    continue;
-                }
-
                 $taken = min($left, $balance);
                 $balances[$index] = $balance - $taken;
                 $left -= $taken;
             }
         }
 
-        $result = [];
+        $items = [];
 
         foreach ($open as $index => $invoice) {
             if (! isset($balances[$index])) {
-                $result[] = $invoice;
+                $items[] = $invoice;
             } elseif ($balances[$index] > 0) {
-                $result[] = self::withBalance($invoice, $balances[$index]);
+                $items[] = self::withBalance($invoice, $balances[$index]);
             }
         }
 
-        return $result;
+        return [$items, $paid];
     }
 
     private static function withBalance(Invoice $invoice, int $cents): Invoice

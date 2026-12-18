@@ -105,6 +105,10 @@ final class RunPreviewController
                 ? CircularizationRun::closeBefore($nextRunAt)
                 : null,
             'runs' => Run::query()->where('company', $company->code)->where('kind', $definition->kind())->orderByDesc('scheduled_for')->limit(5)->get(),
+            // What this request's planning took off at the close, and the supports to check.
+            'closeReview' => $definition instanceof CircularizationRun && $cutoff !== null
+                ? $definition->closeReview($company->code, $cutoff)
+                : null,
             'sendNow' => $definition->kind() === RunKind::Circularization && $request->user()?->can('cobro.manage') === true
                 // Reuses this preview's plan when it reads the same close (one planning pass per request).
                 ? $this->manual->check($company->code, $planned, $cutoff)

@@ -16,10 +16,13 @@ use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\CarteraRepository;
 use App\Modules\Core\Contracts\Data\Advisor;
 use App\Modules\Core\Contracts\Data\ClientQuery;
+use App\Modules\Core\Contracts\Data\ClientSummary;
 use App\Modules\Core\Contracts\Data\Company;
 use App\Modules\Core\Contracts\Data\Invoice;
+use App\Modules\Core\Contracts\Data\PaymentReceipt;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\PaymentReceipts;
 use App\Support\Calendar\ColombianHolidays;
 use Carbon\CarbonImmutable;
 
@@ -58,7 +61,16 @@ final class CircularizationRun implements RunDefinition
         private readonly CopyStore $copies,
         private readonly ColombianHolidays $holidays,
         private readonly PaidByClose $paidByClose,
+        private readonly PaymentReceipts $receipts,
     ) {}
+
+    /**
+     * What the last planning of each company and close left for its
+     * review (closeReview()), by self::closeKey().
+     *
+     * @var array<string, array{paid: list<PaidInvoice>, mailed: array<int, list<string>>, names: array<int, string>}>
+     */
+    private array $plannedCloses = [];
 
     /**
      * Which business day of the month the run goes out
@@ -155,12 +167,21 @@ final class CircularizationRun implements RunDefinition
         }
 
         // One payments query for the whole company.
-        $left = $this->paidByClose($company, $close, $open);
+        $subtracted = $this->paidByClose($company, $close, $open);
+        $owing = array_filter($subtracted['items'], fn (array $items): bool => self::owes($items));
+
+        if ($close !== null) {
+            $this->plannedCloses[self::closeKey($company, $close)] = [
+                'paid' => $subtracted['paid'],
+                'mailed' => array_map(fn (array $items): array => array_map(fn (Invoice $invoice): string => $invoice->documentNumber, $items), $owing),
+                'names' => array_map(fn (ClientSummary $client): string => $client->name, $clients),
+            ];
+        }
 
         foreach ($clients as $client) {
-            $items = $left[$client->id];
+            $items = $owing[$client->id] ?? null;
 
-            if (! self::owes($items)) {
+            if ($items === null) {
                 continue;
             }
 
@@ -201,7 +222,7 @@ final class CircularizationRun implements RunDefinition
         $summary = $client->summary;
         $open = $this->paidByClose($company, $close, [
             $clientId => ['code' => $summary->code, 'items' => self::open($cartera->openInvoices($clientId))],
-        ])[$clientId];
+        ])['items'][$clientId];
 
         if (! self::owes($open)) {
             return null;
@@ -279,19 +300,57 @@ final class CircularizationRun implements RunDefinition
 
     /**
      * The open items of each client after the SAP payments made by $close
-     * (PaidByClose); as they are without a close. candidates() and notice()
-     * both go through here, so the preview row and the mail agree.
+     * (PaidByClose), and what each payment took off; as they are without a
+     * close. candidates() and notice() both go through here, so the preview
+     * row and the mail agree.
      *
      * @param  array<int, array{code: string, items: list<Invoice>}>  $clients  By client id.
-     * @return array<int, list<Invoice>> By client id.
+     * @return array{items: array<int, list<Invoice>>, paid: list<PaidInvoice>} Items by client id.
      */
     private function paidByClose(CompanyCode $company, ?CarbonImmutable $close, array $clients): array
     {
         if ($close === null) {
-            return array_map(fn (array $client): array => $client['items'], $clients);
+            return ['items' => array_map(fn (array $client): array => $client['items'], $clients), 'paid' => []];
         }
 
         return $this->paidByClose->subtract($company, $close, $clients);
+    }
+
+    /**
+     * The review of $close for $company that the circularization preview
+     * shows next to its plan: what the SAP payments took off, and the
+     * supports dated by the close (PaymentReceipts::byClose) of clients
+     * still in the circularization whose invoices are still in the mail, or
+     * that list no invoice. Null until candidates() planned that company
+     * with that close in this instance.
+     *
+     * It reuses what the planning read, because a second pass over every
+     * client is what makes the preview slow. Only RunPreviewController reads
+     * it, right after RunPlanner::plan() in the same request: the send, the
+     * console and the queue never do. The instance lives as long as the
+     * process (RunDefinitions is a singleton), so a long-lived worker would
+     * keep a stale review; none reads it.
+     */
+    public function closeReview(CompanyCode $company, CarbonImmutable $close): ?CloseReview
+    {
+        $planned = $this->plannedCloses[self::closeKey($company, $close)] ?? null;
+
+        if ($planned === null) {
+            return null;
+        }
+
+        $receipts = array_values(array_filter(
+            $this->receipts->byClose($company, $close),
+            fn (PaymentReceipt $receipt): bool => isset($planned['mailed'][$receipt->clientId])
+                && ($receipt->invoiceNumbers === [] || array_intersect($receipt->invoiceNumbers, $planned['mailed'][$receipt->clientId]) !== []),
+        ));
+
+        return new CloseReview($planned['paid'], $receipts, $planned['names']);
+    }
+
+    private static function closeKey(CompanyCode $company, CarbonImmutable $close): string
+    {
+        return $company->value.'|'.$close->format('Y-m-d');
     }
 
     /**
