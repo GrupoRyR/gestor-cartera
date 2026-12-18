@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Cobro\Circularizacion\PaidByClose;
+use App\Modules\Cobro\Circularizacion\PaidInvoice;
 use App\Modules\Core\Contracts\Data\Invoice;
 use App\Modules\Core\Contracts\Data\InvoicePayment;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
@@ -64,7 +65,21 @@ function cobroPaidByClose(InvoicePayments $payments, array $items, string $clien
 {
     $left = (new PaidByClose($payments))->subtract($company, $close ?? test()->close, [1 => ['code' => $clientCode, 'items' => $items]]);
 
-    return array_map(fn (Invoice $invoice): array => [$invoice->documentNumber, $invoice->balance], $left[1]);
+    return array_map(fn (Invoice $invoice): array => [$invoice->documentNumber, $invoice->balance], $left['items'][1]);
+}
+
+/**
+ * What PaidByClose took off client 1, per payment line: [invoice, payment
+ * number, line, cents].
+ *
+ * @param  list<Invoice>  $items
+ * @return list<array{string, int, int, int}>
+ */
+function cobroPaidLines(InvoicePayments $payments, array $items): array
+{
+    $result = (new PaidByClose($payments))->subtract(CompanyCode::SGX, test()->close, [1 => ['code' => 'CN0192', 'items' => $items]]);
+
+    return array_map(fn (PaidInvoice $paid): array => [$paid->invoiceNumber, $paid->paymentNumber, $paid->line, $paid->cents], $result['paid']);
 }
 
 it('takes out an invoice paid in full on the close and applied after the snapshot', function () {
@@ -182,7 +197,33 @@ it('asks for the payments once for every client of the company', function () {
     ]);
 
     expect($counting->calls)->toBe([['2001', '3001']])
-        ->and($left[1])->toBe([])
-        ->and(array_map(fn (Invoice $invoice): float => $invoice->balance, $left[2]))->toBe([200_000.0, -50_000.0])
-        ->and($left[3])->toBe([]);
+        ->and($left['items'][1])->toBe([])
+        ->and(array_map(fn (Invoice $invoice): float => $invoice->balance, $left['items'][2]))->toBe([200_000.0, -50_000.0])
+        ->and($left['items'][3])->toBe([])
+        ->and(array_map(fn (PaidInvoice $paid): array => [$paid->clientId, $paid->clientCode, $paid->invoiceNumber], $left['paid']))
+        ->toBe([[1, 'CN0192', '2001'], [2, 'CN0500', '3001']]);
+});
+
+it('reports what each payment took off, adding up to the subtraction', function () {
+    $this->payments->add(CompanyCode::SGX, cobroSapPayment('2001', 250_000.25, paymentNumber: 5001))
+        ->add(CompanyCode::SGX, cobroSapPayment('2001', 149_999.75, paymentNumber: 5002));
+
+    expect(cobroPaidLines($this->payments, [cobroSapInvoice('2001', 1_500_000)]))
+        ->toBe([['2001', 5001, 0, 25_000_025], ['2001', 5002, 0, 14_999_975]])
+        ->and(cobroPaidByClose($this->payments, [cobroSapInvoice('2001', 1_500_000)]))->toBe([['2001', 1_100_000.0]]);
+});
+
+it('reports only what an overpayment could take off, in payment order', function () {
+    $this->payments->add(CompanyCode::SGX, cobroSapPayment('2001', 1_000_000, paidOn: '2026-11-28', paymentNumber: 5001))
+        ->add(CompanyCode::SGX, cobroSapPayment('2001', 1_000_000, paidOn: '2026-11-30', paymentNumber: 5002))
+        ->add(CompanyCode::SGX, cobroSapPayment('2001', 300_000, paidOn: '2026-11-30', paymentNumber: 5003));
+
+    expect(cobroPaidLines($this->payments, [cobroSapInvoice('2001', 1_500_000)]))
+        ->toBe([['2001', 5001, 0, 100_000_000], ['2001', 5002, 0, 50_000_000]]);
+});
+
+it('reports nothing taken off a credit note or an over-applied installment', function () {
+    $this->payments->add(CompanyCode::SGX, cobroSapPayment('2001', 400_000));
+
+    expect(cobroPaidLines($this->payments, [cobroSapInvoice('2001', -50_000), cobroSapInvoice('2001', -10_000, type: '14')]))->toBe([]);
 });
