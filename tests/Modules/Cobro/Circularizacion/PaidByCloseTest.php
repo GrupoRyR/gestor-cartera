@@ -133,6 +133,15 @@ it('never leaves a negative balance nor carries an overpayment to another invoic
         ->toBe([['2002', 400_000.0]]);
 });
 
+it('keeps an installment with a negative balance of a paid invoice as it is', function () {
+    $this->payments->add(CompanyCode::SGX, cobroSapPayment('2001', 400_000));
+
+    expect(cobroPaidByClose($this->payments, [
+        cobroSapInvoice('2001', -50_000, dueAt: '2026-09-10'),
+        cobroSapInvoice('2001', 1_000_000, dueAt: '2026-10-10'),
+    ]))->toBe([['2001', -50_000.0], ['2001', 600_000.0]]);
+});
+
 it('reads the payments of the company of the close', function () {
     $this->payments->add(CompanyCode::SGX, cobroSapPayment('2001', 1_500_000))
         ->add(CompanyCode::SDC, cobroSapPayment('2001', 700_000, createdAt: '2026-12-02 08:00'));

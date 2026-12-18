@@ -107,7 +107,13 @@ final readonly class PaidByClose
 
             foreach ($indexes as $index) {
                 $balance = self::cents($open[$index]->balance);
-                $taken = min($left, max(0, $balance));
+
+                // An installment that owes nothing (over-applied) stays as it is.
+                if ($balance <= 0) {
+                    continue;
+                }
+
+                $taken = min($left, $balance);
                 $balances[$index] = $balance - $taken;
                 $left -= $taken;
             }
