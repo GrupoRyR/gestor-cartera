@@ -151,4 +151,43 @@ final class RobotBatches
             'activo' => 'Y',
         ], $overrides);
     }
+
+    /**
+     * A recaudos row: payment 5001 (line 0) of Ferretería El Tornillo,
+     * dated 2026-11-30 and created in SAP on 2026-12-01 at 14:00:00, applies
+     * 1,190,000 pesos to invoice 1201.
+     *
+     * @param  array<string, scalar|null>  $overrides
+     * @return array<string, scalar|null>
+     */
+    public static function payment(array $overrides = []): array
+    {
+        return array_replace([
+            'doc_entry_pago' => 9001,
+            'numero_pago' => 5001,
+            'linea' => 0,
+            'fecha_pago' => '2026-11-30',
+            'estado_pago' => 'vigente',
+            'tipo_documento' => 13,
+            'doc_entry_factura' => 7001,
+            'numero_factura' => 1201,
+            'fecha_factura' => '2026-10-01',
+            'fecha_vencimiento' => '2026-10-31',
+            'codigo_cliente' => 'C900123456',
+            'nombre_cliente' => 'Ferretería El Tornillo S.A.S.',
+            'slp_code' => 12,
+            'vendedor' => 'Carlos Pérez',
+            'valor_factura' => '1190000.00',
+            'base_gravable' => '1000000.00',
+            'iva_factura' => '190000.00',
+            'descuento_factura' => '0.00',
+            'moneda' => 'COP',
+            'trm' => '1.000000',
+            'valor_aplicado' => '1190000.00',
+            'valor_pagado_sin_iva' => '1000000.00',
+            'comision_sap' => null,
+            'fecha_creacion' => '2026-12-01',
+            'hora_creacion' => 140000,
+        ], $overrides);
+    }
 }

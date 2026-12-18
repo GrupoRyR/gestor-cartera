@@ -145,7 +145,10 @@ final class RunPlanner
 
     /**
      * Whether the run of $company at $scheduledFor was already started
-     * (sending or completed).
+     * (sending or completed). It reads the database, so another process may
+     * change the answer between two calls.
+     *
+     * @phpstan-impure
      */
     public function hasStarted(RunDefinition $definition, CompanyCode $company, CarbonImmutable $scheduledFor): bool
     {

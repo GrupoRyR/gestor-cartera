@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\Log;
  *   moment, the cutoff of the cartera it reads (for the circularization,
  *   the closing snapshot the next run needs, or the latest load with a
  *   notice while it has not arrived) and the latest runs; for the
- *   circularization and cobro.manage, «Enviar circularización ahora»
+ *   circularization and cobro.manage, «Enviar circularización»
  *   (ManualCircularization::check());
  * - GET  …/{empresa}/correo/{cliente}: one client's mail as it would leave;
  * - POST …/{empresa}/prueba: mails one client's message, marked as a test,
@@ -72,7 +72,11 @@ final class RunPreviewController
         }
 
         $company = $this->pick($companies, $request->string('empresa')->toString()) ?? $companies[0];
-        $nextRunAt = $definition->nextRunAt($company->code, CarbonImmutable::now());
+        // The circularization of the month stays in the preview until the
+        // button sends it, also after its business day.
+        $nextRunAt = $definition->kind() === RunKind::Circularization
+            ? $this->manual->pendingSlot($company->code)
+            : $definition->nextRunAt($company->code, CarbonImmutable::now());
         $cutoff = $definition->cutoffFor($company->code, $nextRunAt);
         $planned = $this->planner->plan($definition, $company->code, cutoff: $cutoff);
 
@@ -101,6 +105,10 @@ final class RunPreviewController
                 ? CircularizationRun::closeBefore($nextRunAt)
                 : null,
             'runs' => Run::query()->where('company', $company->code)->where('kind', $definition->kind())->orderByDesc('scheduled_for')->limit(5)->get(),
+            // What this request's planning took off at the close, and the supports to check.
+            'closeReview' => $definition instanceof CircularizationRun && $cutoff !== null
+                ? $definition->closeReview($company->code, $cutoff)
+                : null,
             'sendNow' => $definition->kind() === RunKind::Circularization && $request->user()?->can('cobro.manage') === true
                 // Reuses this preview's plan when it reads the same close (one planning pass per request).
                 ? $this->manual->check($company->code, $planned, $cutoff)

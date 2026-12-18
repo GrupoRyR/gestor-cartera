@@ -19,11 +19,12 @@ use Tests\Modules\Cobro\Support\CobroPortfolio;
 use Tests\Modules\Cobro\Support\CobroUsers;
 
 /*
- * «Enviar circularización ahora»: when the close of October arrives before
- * the 5th business day of November 2026 (Monday the 9th), a cartera
- * manager sends that company's circularization at once. It is the same
- * run as the scheduled one (one run per company, kind and slot), so the
- * scheduled command skips that company.
+ * «Enviar circularización»: the only way the circularization goes out. A
+ * cartera manager sends a company's circularization of the month, also
+ * before the 5th business day of November 2026 (Monday the 9th) when the
+ * close of October arrived early. It is the run of the month's slot (one
+ * run per company, kind and slot), so the console command skips that
+ * company.
  */
 
 beforeEach(function () {
@@ -48,17 +49,17 @@ it('serves the button only for the circularization', function () {
         ->and(Route::has('cobro.semanal.enviar-ahora'))->toBeFalse();
 
     $this->actingAs($this->analyst)->get('/cobro/semanal')->assertOk()
-        ->assertDontSeeText('Enviar circularización ahora');
+        ->assertDontSeeText('Enviar circularización');
 });
 
 it('asks for confirmation, saying how many clients get it and which close', function () {
     CobroPortfolio::closeMonth($this->fakes, 2026, 10);
 
     $this->actingAs($this->analyst)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
-        ->assertSeeText('Enviar circularización ahora')
+        ->assertSeeText('Enviar circularización')
         ->assertSee('data-modal-open="circularizacion-enviar-ahora"', false)
         ->assertSeeText('Se envía ya a 2 clientes de Segurex Latam, con la cartera al cierre del 31/10/2026.')
-        ->assertSeeText('El envío programado del 09/11/2026 ya no sale para esta empresa.')
+        ->assertDontSeeText('El envío programado')
         ->assertSee('action="'.route('cobro.circularizacion.enviar-ahora', ['empresa' => 'SGX']).'"', false);
 });
 
@@ -202,7 +203,7 @@ it('lets only the cartera managers send it', function () {
     $admin = CobroUsers::create(Role::Admin);
 
     $this->actingAs($admin)->get('/cobro/circularizacion?empresa=SGX')->assertOk()
-        ->assertDontSeeText('Enviar circularización ahora');
+        ->assertDontSeeText('Enviar circularización');
     $this->actingAs($admin)->post('/cobro/circularizacion/SGX/enviar-ahora')->assertForbidden();
 
     expect(Run::query()->count())->toBe(0);

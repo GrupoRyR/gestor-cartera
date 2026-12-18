@@ -4,6 +4,7 @@ namespace App\Modules\Cobro\Circularizacion\Console;
 
 use App\Modules\Cobro\Application\Runs\RunDefinition;
 use App\Modules\Cobro\Circularizacion\CircularizationRun;
+use App\Modules\Cobro\Circularizacion\ReadyNotice;
 use App\Modules\Cobro\Console\StartRunCommand;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
@@ -17,10 +18,12 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * cobro:circularizacion: starts the monthly circularization (4.2) for
- * each company of config cobro.circularizacion.companies. The slot is the
- * configured business day of the current month (business_day, 5) at the
- * configured time (Bogotá), so the scheduled run and any manual run of the
- * month are the same run.
+ * each company of config cobro.circularizacion.companies. It is not
+ * scheduled: the circularization goes out by the «Enviar circularización»
+ * button, and this command stays for emergencies from the console. The
+ * slot is the configured business day of the current month (business_day,
+ * 5) at the configured time (Bogotá), so the button and this command send
+ * the same run of the month.
  *
  * It sends the closing snapshot of the month before the slot
  * (CarteraRepository::closingSnapshot). A company whose snapshot has not
@@ -60,7 +63,7 @@ final class SendCircularizationCommand extends StartRunCommand
         $draftHold = ! $definition->sendsOnSchedule() && ! $this->sendDraft();
 
         if ($draftHold || $companies === null || $this->option('con-corte-actual')) {
-            return parent::handle($planner, $cancellations);
+            return $this->resolveNotices($definition, $planner, parent::handle($planner, $cancellations), $companies ?? []);
         }
 
         $now = CarbonImmutable::now();
@@ -72,7 +75,30 @@ final class SendCircularizationCommand extends StartRunCommand
 
         $this->input->setOption('empresa', array_map(fn (CompanyCode $company): string => $company->value, $ready));
 
-        return parent::handle($planner, $cancellations);
+        return $this->resolveNotices($definition, $planner, parent::handle($planner, $cancellations), $ready);
+    }
+
+    /**
+     * Resolves the bell notice «ready to review» (ReadyNotice) of each of
+     * $companies whose run of the month now exists, and passes $exitCode
+     * through.
+     *
+     * @param  list<CompanyCode>  $companies
+     */
+    private function resolveNotices(RunDefinition $definition, RunPlanner $planner, int $exitCode, array $companies): int
+    {
+        $notice = app(ReadyNotice::class);
+        $now = CarbonImmutable::now();
+
+        foreach ($companies as $company) {
+            $slot = $this->slot($company, $now);
+
+            if ($planner->hasStarted($definition, $company, $slot)) {
+                $notice->resolve($company, $slot);
+            }
+        }
+
+        return $exitCode;
     }
 
     protected function definition(): RunDefinition

@@ -20,6 +20,8 @@ return [
         'empresas' => 'Empresas',
         'proximo' => 'Próximo envío',
         'proximo_detalle' => ':fecha a las :hora (hora de Colombia)',
+        'proximo_boton' => 'Lista para revisar el :fecha; la envías tú con el botón',
+        'proximo_sin_cierre' => 'Espera la foto del cierre del :cierre; cuando llegue, la revisas y la envías con el botón',
         'pausado' => 'Pausado mientras el envío esté en borrador',
         'corte' => 'Corte de la cartera: :fecha',
         'sin_cierre' => [
@@ -72,15 +74,14 @@ return [
     ],
 
     'ahora' => [
-        'titulo' => 'Enviar circularización ahora',
-        'descripcion' => 'Si el cierre del mes ya llegó, envía la circularización de este mes sin esperar al :fecha.',
-        'boton' => 'Enviar ahora',
+        'titulo' => 'Enviar circularización',
+        'descripcion' => 'Revisa la vista previa y envía la circularización de este mes. Solo sale con este botón, una vez al mes.',
+        'boton' => 'Enviar circularización',
         'confirmar' => [
-            'titulo' => '¿Enviar la circularización ahora?',
+            'titulo' => '¿Enviar la circularización?',
             'clientes' => '{1} Se envía ya a 1 cliente de :empresa, con la cartera al cierre del :corte.|[0,*] Se envía ya a :total clientes de :empresa, con la cartera al cierre del :corte.',
-            'programado' => 'El envío programado del :fecha ya no sale para esta empresa.',
             'cancelar' => 'Cancelar',
-            'enviar' => 'Sí, enviar ahora',
+            'enviar' => 'Sí, enviar',
         ],
         'motivo' => [
             'borrador' => 'La circularización está en borrador: no se envía a los clientes.',
@@ -90,6 +91,28 @@ return [
         'fallo' => 'No se pudo enviar la circularización. No salió ningún correo; inténtalo de nuevo.',
         'fallo_en_cola' => 'La circularización de :empresa quedó guardada, pero algo falló al ponerla en cola. Revisa el informe de entrega antes de volver a intentarlo.',
         'en_cola' => '{1} :empresa: circularización en cola para 1 cliente.|[0,*] :empresa: circularización en cola para :total clientes.',
+    ],
+
+    'revision' => [
+        'pagadas' => [
+            'titulo' => 'Pagadas hasta el cierre, aplicadas después de la foto',
+            'descripcion' => 'Pagos de SAP con fecha hasta el cierre que se aplicaron después de la foto. Ya están descontados: estas facturas salen del correo o muestran lo que falta.',
+            'vacio' => 'Ningún pago de SAP hasta el cierre quedó aplicado después de la foto.',
+            'total' => 'Total descontado:',
+        ],
+        'soportes' => [
+            'titulo' => 'Soportes hasta el cierre por revisar',
+            'descripcion' => 'Soportes pendientes, o aplicados, a los que no les corresponde un pago de SAP descontado: el cliente sigue en la circularización y su factura sigue en el correo, o el soporte no tiene facturas. Un aplicado sale si se pagó en el mes del cierre o se aplicó después. Revisa cada uno antes de enviar.',
+            'vacio' => 'No hay soportes hasta el cierre por revisar.',
+            'total' => 'Total de los soportes:',
+        ],
+        'columnas' => [
+            'factura' => 'Factura',
+            'facturas' => 'Facturas del soporte',
+            'pago' => 'Pago SAP',
+            'fecha' => 'Fecha de pago',
+            'descontado' => 'Descontado',
+        ],
     ],
 
     'bitacora' => [

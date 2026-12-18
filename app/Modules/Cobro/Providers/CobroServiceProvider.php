@@ -3,7 +3,9 @@
 namespace App\Modules\Cobro\Providers;
 
 use App\Modules\Cobro\Circularizacion\CircularizationRun;
+use App\Modules\Cobro\Circularizacion\Console\PrepareCircularizationCommand;
 use App\Modules\Cobro\Circularizacion\Console\SendCircularizationCommand;
+use App\Modules\Cobro\Circularizacion\ReadyNotice;
 use App\Modules\Cobro\Console\DiagnoseBounceCommand;
 use App\Modules\Cobro\Console\ExpireStaleSendsCommand;
 use App\Modules\Cobro\Console\ReclassifyBouncesCommand;
@@ -16,6 +18,7 @@ use App\Modules\Cobro\Infrastructure\Results\DatabaseMailRunResults;
 use App\Modules\Cobro\Infrastructure\Runs\MarkItemBounced;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
 use App\Modules\Cobro\Infrastructure\Runs\WeeklyCollection;
+use App\Modules\Core\Contracts\AvisoService;
 use App\Modules\Core\Contracts\MailboxReader;
 use App\Modules\Core\Contracts\MailRunResultsProvider;
 use App\Modules\Core\Contracts\MailSender;
@@ -63,6 +66,7 @@ final class CobroServiceProvider extends ModuleServiceProvider
             SyncMailboxesCommand::class,
             SendWeeklyCollectionCommand::class,
             SendCircularizationCommand::class,
+            PrepareCircularizationCommand::class,
             ExpireStaleSendsCommand::class,
             DiagnoseBounceCommand::class,
             ReclassifyBouncesCommand::class,
@@ -82,6 +86,11 @@ final class CobroServiceProvider extends ModuleServiceProvider
         });
 
         Event::listen(BounceLinked::class, MarkItemBounced::class);
+
+        // The bell notice that the circularization is ready opens its preview.
+        if ($this->app->bound(AvisoService::class)) {
+            $this->app->make(AvisoService::class)->linkUsing(ReadyNotice::KIND, ReadyNotice::link(...));
+        }
     }
 
     /**
@@ -93,10 +102,13 @@ final class CobroServiceProvider extends ModuleServiceProvider
      *   (cobro.weekly.schedules, Bogotá): the command only plans the run
      *   and queues one job per client, so it takes seconds; the queue
      *   worker sends them. A company outside the list gets no event.
-     * - On the 5th business day of the month (cobro.circularizacion
-     *   business_day) at 09:00, the circularization of each company whose
-     *   closing snapshot arrived; nothing while cobro.circularizacion.draft
-     *   is on.
+     * - Every day at 09:00, cobro:circularizacion-lista: it resolves the
+     *   bell notices of earlier months and, from the 5th business day of
+     *   the month (cobro.circularizacion business_day), rings that the
+     *   circularization of each company whose closing snapshot arrived is
+     *   ready to review (once a month per company). The circularization
+     *   itself goes out only by the «Enviar circularización» button;
+     *   cobro:circularizacion stays as a console command for emergencies.
      * - Every ten minutes, close the sends a killed worker left halfway.
      */
     protected function schedule(Schedule $schedule): void
@@ -106,11 +118,10 @@ final class CobroServiceProvider extends ModuleServiceProvider
             ->timezone(self::TIMEZONE)
             ->withoutOverlapping(10);
 
-        $schedule->command(SendCircularizationCommand::class)
+        $schedule->command(PrepareCircularizationCommand::class)
             ->dailyAt((string) config('cobro.circularizacion.time', '09:00'))
             ->timezone(self::TIMEZONE)
-            ->when(fn (ColombianHolidays $holidays): bool => self::isCircularizationDay($holidays))
-            ->withoutOverlapping(30);
+            ->withoutOverlapping(10);
 
         $schedule->command(SyncMailboxesCommand::class)
             ->everyFiveMinutes()
@@ -231,12 +242,13 @@ final class CobroServiceProvider extends ModuleServiceProvider
 
     /**
      * Whether today, in Bogotá, is the circularization's business day of the
-     * month.
+     * month or a later day of that month.
      */
-    public static function isCircularizationDay(ColombianHolidays $holidays): bool
+    public static function isCircularizationDue(ColombianHolidays $holidays): bool
     {
         $today = CarbonImmutable::now(self::TIMEZONE);
+        $day = $holidays->nthBusinessDay($today->year, $today->month, CircularizationRun::businessDay(), self::TIMEZONE);
 
-        return $holidays->nthBusinessDay($today->year, $today->month, CircularizationRun::businessDay(), self::TIMEZONE)->isSameDay($today);
+        return $today->startOfDay()->greaterThanOrEqualTo($day->startOfDay());
     }
 }

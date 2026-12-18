@@ -1,4 +1,6 @@
 @use('App\Modules\Cobro\Domain\Runs\ItemStatus')
+@use('App\Modules\Cobro\Domain\Runs\RunKind')
+@use('App\Modules\Core\Contracts\Enums\PaymentReceiptStatus')
 @use('App\Support\Formatting\DateFormat')
 @use('Illuminate\Support\Facades\Route')
 
@@ -10,11 +12,13 @@
     With a company: $planned: list<PlannedItem>; $items: paginator of the
     PlannedItem filtered by $filter (?ItemStatus, ?estado=); $counts:
     ItemStatus value => clients; $amount: total to collect from pending
-    clients; $nextRunAt: next scheduled moment; $cutoff: cutoff of the
+    clients; $nextRunAt: next scheduled moment (for the circularization,
+    the month's slot until the button sends it); $cutoff: cutoff of the
     cartera the preview reads; $waitingClose: the month close a
     circularization still waits for (null when it arrived or the kind needs
     none); $runs: latest Run rows; $sendNow: ?ManualSend of «Enviar
-    circularización ahora» (circularization and cobro.manage only).
+    circularización» (circularization and cobro.manage only); $closeReview:
+    ?CloseReview of the circularization's close (null without the close).
 --}}
 @php
     $kind = $definition->kind();
@@ -51,6 +55,20 @@
                 ['key' => 'actions', 'label' => __('cobro::envios.vista.columnas.acciones'), 'align' => 'end'],
             ];
             $testable = array_values(array_filter($planned, fn ($item) => $item->status !== ItemStatus::Excluded));
+            $paidColumns = [
+                ['key' => 'client', 'label' => __('cobro::envios.vista.columnas.cliente')],
+                ['key' => 'invoice', 'label' => __('cobro::envios.revision.columnas.factura')],
+                ['key' => 'payment', 'label' => __('cobro::envios.revision.columnas.pago')],
+                ['key' => 'date', 'label' => __('cobro::envios.revision.columnas.fecha')],
+                ['key' => 'amount', 'label' => __('cobro::envios.revision.columnas.descontado'), 'align' => 'end'],
+            ];
+            $receiptColumns = [
+                ['key' => 'client', 'label' => __('cobro::envios.vista.columnas.cliente')],
+                ['key' => 'date', 'label' => __('cobro::envios.revision.columnas.fecha')],
+                ['key' => 'invoices', 'label' => __('cobro::envios.revision.columnas.facturas')],
+                ['key' => 'amount', 'label' => __('cobro::envios.vista.columnas.valor'), 'align' => 'end'],
+                ['key' => 'status', 'label' => __('cobro::envios.vista.columnas.estado')],
+            ];
         @endphp
 
         <div class="flex flex-col gap-6">
@@ -73,9 +91,12 @@
             <div class="grid grid-cols-1 gap-3 min-[22rem]:grid-cols-2 md:gap-4 lg:grid-cols-4">
                 <x-ui.stat
                     :label="__('cobro::envios.vista.proximo')"
-                    :value="$definition->sendsOnSchedule()
-                        ? __('cobro::envios.vista.proximo_detalle', ['fecha' => DateFormat::date($nextRunAt), 'hora' => $nextRunAt->format('H:i')])
-                        : __('cobro::envios.vista.pausado')"
+                    :value="match (true) {
+                        ! $definition->sendsOnSchedule() => __('cobro::envios.vista.pausado'),
+                        $waitingClose !== null => __('cobro::envios.vista.proximo_sin_cierre', ['cierre' => DateFormat::date($waitingClose)]),
+                        $kind === RunKind::Circularization => __('cobro::envios.vista.proximo_boton', ['fecha' => DateFormat::date($nextRunAt)]),
+                        default => __('cobro::envios.vista.proximo_detalle', ['fecha' => DateFormat::date($nextRunAt), 'hora' => $nextRunAt->format('H:i')]),
+                    }"
                     :hint="__('cobro::envios.vista.corte', ['fecha' => DateFormat::date($cutoff)])"
                 />
                 <x-ui.stat :label="__('cobro::envios.vista.a_enviar')" :value="number_format($counts[ItemStatus::Pending->value], 0, ',', '.')" tone="success" />
@@ -88,7 +109,7 @@
             {{-- Above the client table, so the button shows without scrolling. --}}
             @can('cobro.manage')
                 @if ($sendNow !== null)
-                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion', ['fecha' => DateFormat::date($sendNow->slot)])">
+                    <x-ui.card :title="__('cobro::envios.ahora.titulo')" :description="__('cobro::envios.ahora.descripcion')">
                         @if ($sendNow->canSend())
                             <x-ui.button icon="send" data-modal-open="circularizacion-enviar-ahora">{{ __('cobro::envios.ahora.boton') }}</x-ui.button>
                         @else
@@ -104,7 +125,6 @@
                             <form id="circularizacion-enviar-ahora-form" method="POST" action="{{ route($kind->route('enviar-ahora'), ['empresa' => $company->code->value]) }}" class="flex flex-col gap-2">
                                 @csrf
                                 <p>{{ trans_choice('cobro::envios.ahora.confirmar.clientes', $sendNow->pending, ['total' => number_format($sendNow->pending, 0, ',', '.'), 'empresa' => $company->code->label(), 'corte' => DateFormat::date($sendNow->close)]) }}</p>
-                                <p>{{ __('cobro::envios.ahora.confirmar.programado', ['fecha' => DateFormat::date($sendNow->slot)]) }}</p>
                             </form>
                             <x-slot:footer>
                                 <x-ui.button variant="secondary" data-modal-close>{{ __('cobro::envios.ahora.confirmar.cancelar') }}</x-ui.button>
@@ -114,6 +134,56 @@
                     @endif
                 @endif
             @endcan
+
+            @if ($closeReview !== null)
+                <x-ui.card :title="__('cobro::envios.revision.pagadas.titulo')" :description="__('cobro::envios.revision.pagadas.descripcion')">
+                    @if ($closeReview->paid === [])
+                        <p class="text-sm">{{ __('cobro::envios.revision.pagadas.vacio') }}</p>
+                    @else
+                        <div class="flex flex-col gap-2">
+                            <x-ui.table :caption="__('cobro::envios.revision.pagadas.titulo')" :caption-hidden="true" :columns="$paidColumns">
+                                @foreach ($closeReview->paid as $paid)
+                                    <tr>
+                                        <td class="min-w-44">
+                                            <span class="font-semibold">{{ $closeReview->clientName($paid->clientId) }}</span>
+                                            <span class="block text-sm">{{ $paid->clientCode }}</span>
+                                        </td>
+                                        <td>{{ $paid->invoiceNumber }}</td>
+                                        <td>{{ $paid->paymentNumber }}</td>
+                                        <td>{{ DateFormat::date($paid->paidOn) }}</td>
+                                        <td data-align="end"><x-ui.money :value="$paid->cents / 100" /></td>
+                                    </tr>
+                                @endforeach
+                            </x-ui.table>
+                            <p class="text-sm">{{ __('cobro::envios.revision.pagadas.total') }} <x-ui.money :value="$closeReview->paidCents() / 100" /></p>
+                        </div>
+                    @endif
+                </x-ui.card>
+
+                <x-ui.card :title="__('cobro::envios.revision.soportes.titulo')" :description="__('cobro::envios.revision.soportes.descripcion')">
+                    @if ($closeReview->receipts === [])
+                        <p class="text-sm">{{ __('cobro::envios.revision.soportes.vacio') }}</p>
+                    @else
+                        <div class="flex flex-col gap-2">
+                            <x-ui.table :caption="__('cobro::envios.revision.soportes.titulo')" :caption-hidden="true" :columns="$receiptColumns">
+                                @foreach ($closeReview->receipts as $receipt)
+                                    <tr data-receipt="{{ $receipt->id }}">
+                                        <td class="min-w-44">
+                                            <span class="font-semibold">{{ $closeReview->clientName($receipt->clientId) }}</span>
+                                            <span class="block text-sm">{{ $receipt->clientCode }}</span>
+                                        </td>
+                                        <td>{{ DateFormat::date($receipt->paidAt) }}</td>
+                                        <td class="[overflow-wrap:anywhere]">{{ $receipt->invoiceNumbers === [] ? '—' : implode(', ', $receipt->invoiceNumbers) }}</td>
+                                        <td data-align="end"><x-ui.money :value="$closeReview::cents($receipt->amount) / 100" /></td>
+                                        <td><x-ui.chip :tone="$receipt->status === PaymentReceiptStatus::Pending ? 'warning' : 'info'">{{ $receipt->status->label() }}</x-ui.chip></td>
+                                    </tr>
+                                @endforeach
+                            </x-ui.table>
+                            <p class="text-sm">{{ __('cobro::envios.revision.soportes.total') }} <x-ui.money :value="$closeReview->receiptCents() / 100" /></p>
+                        </div>
+                    @endif
+                </x-ui.card>
+            @endif
 
             <x-ui.tabs :label="__('cobro::envios.vista.filtros')" :items="$statusTabs" :current="$filter?->value ?? 'todos'" />
 
