@@ -141,3 +141,47 @@ describe('<x-ui.tabs>', function () {
         expect($html->count('//*[@aria-current]'))->toBe(0);
     });
 });
+
+describe('ryr/ui buttons', function () {
+    it('renders the package button with the variant', function (string $variant) {
+        $button = Html::parse((string) $this->blade('<x-ui.button :variant="$variant">Guardar</x-ui.button>', ['variant' => $variant]))->one('//button');
+
+        expect(explode(' ', $button->getAttribute('class')))->toContain('ryr-btn', "ryr-btn--{$variant}");
+    })->with(['primary', 'secondary', 'ghost', 'danger']);
+
+    it('leaves a submit button without the package loading state', function () {
+        $button = Html::parse((string) $this->blade('<x-ui.button type="submit">Guardar</x-ui.button>'))->one('//button');
+
+        expect($button->hasAttribute('data-module'))->toBeFalse();
+    });
+
+    it('sizes an icon-only button as a package icon button', function () {
+        $button = Html::parse((string) $this->blade('<x-ui.button icon="search" :icon-only="true">Buscar</x-ui.button>'))->one('//button');
+
+        expect(explode(' ', $button->getAttribute('class')))->toContain('ryr-btn--icon');
+    });
+
+    it('takes icons the package does not draw', function () {
+        $html = Html::parse((string) $this->blade('<x-ui.button icon="calendar">Agendar</x-ui.button>'));
+
+        expect($html->count('//button//*[@data-icon="calendar"]/*[local-name()="svg"]'))->toBe(1);
+    });
+
+    it('keeps the accessible name a caller gives with aria-label', function (string $template, string $element) {
+        $html = Html::parse((string) $this->blade($template));
+
+        expect($html->text("//{$element}//*[@data-visually-hidden][not(ancestor-or-self::*[@aria-hidden])]"))->toBe('Aprobar la captura 12')
+            ->and($html->one("//{$element}//span[normalize-space()='Aprobar']")->getAttribute('aria-hidden'))->toBe('true');
+    })->with([
+        'button' => ['<x-ui.button icon="check" aria-label="Aprobar la captura 12">Aprobar</x-ui.button>', 'button'],
+        'link-button' => ['<x-ui.link-button href="/ajustes/12" aria-label="Aprobar la captura 12">Aprobar</x-ui.link-button>', 'a'],
+    ]);
+
+    it('renders a link-button as a package button link', function () {
+        $link = Html::parse((string) $this->blade('<x-ui.link-button href="/cartera" variant="secondary" :external="true">Cartera</x-ui.link-button>'))->one('//a');
+
+        expect(explode(' ', $link->getAttribute('class')))->toContain('ryr-btn', 'ryr-btn--secondary')
+            ->and($link->getAttribute('href'))->toBe('/cartera')
+            ->and($link->getAttribute('target'))->toBe('_blank');
+    });
+});

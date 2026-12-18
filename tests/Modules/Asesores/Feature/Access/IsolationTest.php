@@ -203,6 +203,13 @@ it('answers 404 with the same body for a client of another advisor and for one t
     $other = $this->actingAs($this->world->ana)->get(route('asesores.clientes.show', $this->brunoCanary['client']->id));
     $nobody = $this->actingAs($this->world->ana)->get(route('asesores.clientes.show', 987654));
 
+    // Every nonce on each page is the one its CSP header allows.
+    foreach ([$other, $nobody] as $response) {
+        preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $allowed);
+        preg_match_all('/ nonce="([^"]*)"/', (string) $response->getContent(), $printed);
+        expect($printed[1])->not->toBeEmpty()->each->toBe($allowed[1] ?? null);
+    }
+
     // The CSP nonce changes on every request; everything else must match.
     $body = fn ($response) => preg_replace('/ nonce="[^"]*"/', '', $response->getContent());
     expect($body($other))->toBe($body($nobody));

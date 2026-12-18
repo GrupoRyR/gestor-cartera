@@ -48,3 +48,19 @@ it('keeps the default size below a responsive-only size', function () {
 
     expect(explode(' ', $icon->getAttribute('class')))->toContain('size-5', 'md:size-6');
 });
+
+it('draws a name the ryr/ui package knows with the package icon', function () {
+    $html = Html::parse((string) $this->blade('<x-ui.icon name="check" />'));
+
+    $svg = $html->one('//*[@data-icon="check"]/*[local-name()="svg"]');
+
+    expect(explode(' ', $svg->getAttribute('class')))->toContain('ryr-icon')
+        ->and($svg->getAttribute('aria-hidden'))->toBe('true');
+});
+
+it('draws a name the package lacks from the local set', function () {
+    $svg = Html::parse((string) $this->blade('<x-ui.icon name="calendar" />'))->one('//*[@data-icon="calendar"]/*[local-name()="svg"]');
+
+    expect($svg->hasAttribute('class'))->toBeFalse()
+        ->and($svg->getAttribute('stroke'))->toBe('currentColor');
+});

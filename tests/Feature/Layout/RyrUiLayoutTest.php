@@ -51,6 +51,24 @@ describe('<x-layouts.guest>', function () {
     });
 });
 
+it('gives the package tags the nonce that the CSP header of the response allows', function () {
+    $response = $this->get(route('core.login'))->assertOk();
+
+    preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $allowed);
+    $html = Html::parse((string) $response->getContent());
+    $tags = [
+        $html->one('//head/link[contains(@href, "/ryr-ui/ryr.css")]'),
+        $html->one('//head/script[not(@src)][contains(., "ryr:transparencia")]'),
+        $html->one('//body/script[contains(@src, "/ryr-ui/ryr.js")]'),
+    ];
+
+    expect($allowed[1] ?? null)->not->toBeEmpty();
+
+    foreach ($tags as $tag) {
+        expect($tag->getAttribute('nonce'))->toBe($allowed[1]);
+    }
+});
+
 it('serves the package assets', function (string $file, string $type) {
     $this->get(ryrAssetPath($file))
         ->assertOk()
