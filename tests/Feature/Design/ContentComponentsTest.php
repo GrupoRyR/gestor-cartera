@@ -225,6 +225,15 @@ describe('ryr/ui alert', function () {
         'danger' => ['danger', 'crit'],
     ]);
 
+    it('leaves room for the dismiss button at the end of a dismissible alert', function () {
+        $alert = Html::parse((string) $this->blade('<x-ui.alert tone="warning" :dismissible="true">Revisa los datos.</x-ui.alert>'))->one('//*[@data-tone]');
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        // .ryr-alert sets its padding outside any layer, so the pe-12 utility alone loses to it.
+        expect(explode(' ', $alert->getAttribute('class')))->toContain('ryr-alert', 'pe-12')
+            ->and($css)->toMatch('/\.ryr-alert\.pe-12\s*\{\s*padding-inline-end:\s*3rem;\s*\}/');
+    });
+
     it('keeps the content, title and body parts', function () {
         $html = Html::parse((string) $this->blade('<x-ui.alert title="Carga incompleta">Faltan 3 archivos.</x-ui.alert>'));
 

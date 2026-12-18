@@ -318,6 +318,11 @@
     position: absolute;
 }
 
+/* A dismissible <x-ui.alert> keeps the end of its text clear of the close button. */
+.ryr-alert.pe-12 {
+    padding-inline-end: 3rem;
+}
+
 :root :is(img, svg) {
     max-width: revert-layer;
 }
