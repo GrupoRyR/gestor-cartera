@@ -37,7 +37,8 @@ use Carbon\CarbonImmutable;
  * closing snapshot exists. A run planned with a month-end cutoff reads that
  * snapshot to the last send; one planned without (--con-corte-actual)
  * reads the latest load. The client's contacts, status and advisor are
- * always current.
+ * always current. With the closing snapshot, the SAP payments made by the
+ * close that SAP created after it are taken off (PaidByClose).
  *
  * A client in legal collection (ClientStatus::Legal) is never mailed: it
  * stays in the run as excluded, with the reason, as in the weekly run.
@@ -56,6 +57,7 @@ final class CircularizationRun implements RunDefinition
         private readonly NoticeRenderer $renderer,
         private readonly CopyStore $copies,
         private readonly ColombianHolidays $holidays,
+        private readonly PaidByClose $paidByClose,
     ) {}
 
     /**
@@ -140,15 +142,23 @@ final class CircularizationRun implements RunDefinition
      */
     public function candidates(CompanyCode $company, ?CarbonImmutable $cutoff = null): iterable
     {
-        $cartera = $this->snapshot($company, $cutoff);
+        [$cartera, $close] = $this->snapshot($company, $cutoff);
         $copies = $this->copies->for($company);
+        $clients = [];
+        $open = [];
 
         foreach ($cartera->allClients(new ClientQuery(companies: [$company])) as $client) {
-            if ($client->balance <= 0) {
-                continue;
+            if ($client->balance > 0) {
+                $clients[$client->id] = $client;
+                $open[$client->id] = ['code' => $client->code, 'items' => self::open($cartera->openInvoices($client->id))];
             }
+        }
 
-            $items = self::open($cartera->openInvoices($client->id));
+        // One payments query for the whole company.
+        $left = $this->paidByClose($company, $close, $open);
+
+        foreach ($clients as $client) {
+            $items = $left[$client->id];
 
             if (! self::owes($items)) {
                 continue;
@@ -181,15 +191,22 @@ final class CircularizationRun implements RunDefinition
             return null;
         }
 
-        $cartera = $this->snapshot($company, $cutoff);
+        [$cartera, $close] = $this->snapshot($company, $cutoff);
         $client = $cartera->client($clientId);
-        $open = $client === null ? [] : self::open($cartera->openInvoices($clientId));
 
-        if ($client === null || ! self::owes($open)) {
+        if ($client === null) {
             return null;
         }
 
         $summary = $client->summary;
+        $open = $this->paidByClose($company, $close, [
+            $clientId => ['code' => $summary->code, 'items' => self::open($cartera->openInvoices($clientId))],
+        ])[$clientId];
+
+        if (! self::owes($open)) {
+            return null;
+        }
+
         $advisorNames = $summary->advisor === null ? [] : [$summary->advisor->code => $summary->advisor->name];
         $others = array_diff(array_filter(array_map(fn (Invoice $invoice): ?int => $invoice->advisorCode, $open)), array_keys($advisorNames));
 
@@ -240,21 +257,41 @@ final class CircularizationRun implements RunDefinition
     }
 
     /**
-     * The cartera a run with $cutoff reads: the closing snapshot of that
-     * month when $cutoff is a month's last day and the snapshot exists;
-     * otherwise the latest load (a run planned with --con-corte-actual).
+     * The cartera a run with $cutoff reads, and the close it reads: the
+     * closing snapshot of that month when $cutoff is a month's last day and
+     * the snapshot exists; otherwise the latest load (a run planned with
+     * --con-corte-actual) and no close.
+     *
+     * @return array{CarteraRepository, ?CarbonImmutable}
      */
-    private function snapshot(CompanyCode $company, ?CarbonImmutable $cutoff): CarteraRepository
+    private function snapshot(CompanyCode $company, ?CarbonImmutable $cutoff): array
     {
         if ($cutoff !== null && $cutoff->day === $cutoff->daysInMonth) {
             $closing = $this->cartera->closingSnapshot($company, $cutoff->year, $cutoff->month);
 
             if ($closing !== null) {
-                return $closing;
+                return [$closing, $cutoff];
             }
         }
 
-        return $this->cartera->asSystem();
+        return [$this->cartera->asSystem(), null];
+    }
+
+    /**
+     * The open items of each client after the SAP payments made by $close
+     * (PaidByClose); as they are without a close. candidates() and notice()
+     * both go through here, so the preview row and the mail agree.
+     *
+     * @param  array<int, array{code: string, items: list<Invoice>}>  $clients  By client id.
+     * @return array<int, list<Invoice>> By client id.
+     */
+    private function paidByClose(CompanyCode $company, ?CarbonImmutable $close, array $clients): array
+    {
+        if ($close === null) {
+            return array_map(fn (array $client): array => $client['items'], $clients);
+        }
+
+        return $this->paidByClose->subtract($company, $close, $clients);
     }
 
     /**
