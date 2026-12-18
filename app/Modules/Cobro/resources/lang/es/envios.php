@@ -102,7 +102,7 @@ return [
         ],
         'soportes' => [
             'titulo' => 'Soportes hasta el cierre por revisar',
-            'descripcion' => 'Soportes pendientes, o aplicados, a los que no les corresponde un pago de SAP descontado: el cliente sigue en la circularización y su factura sigue en el correo. Un aplicado sale si se pagó en el mes del cierre o se aplicó después. Revisa cada uno antes de enviar.',
+            'descripcion' => 'Soportes pendientes, o aplicados, a los que no les corresponde un pago de SAP descontado: el cliente sigue en la circularización y su factura sigue en el correo, o el soporte no tiene facturas. Un aplicado sale si se pagó en el mes del cierre o se aplicó después. Revisa cada uno antes de enviar.',
             'vacio' => 'No hay soportes hasta el cierre por revisar.',
             'total' => 'Total de los soportes:',
         ],
