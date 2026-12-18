@@ -7,6 +7,7 @@ use App\Modules\Cobro\Circularizacion\ReadyNotice;
 use App\Modules\Cobro\Domain\Runs\RunKind;
 use App\Modules\Cobro\Infrastructure\Runs\RunDefinitions;
 use App\Modules\Cobro\Infrastructure\Runs\RunPlanner;
+use App\Modules\Cobro\Providers\CobroServiceProvider;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Support\Calendar\ColombianHolidays;
 use App\Support\Formatting\DateFormat;
@@ -18,15 +19,16 @@ use Throwable;
 
 /**
  * cobro:circularizacion-lista: the scheduled side of the circularization,
- * which goes out only by the «Enviar circularización» button. Every day
- * from the month's business day (CobroServiceProvider::schedule), for each
- * company of cobro.circularizacion.companies whose run of the month has not
- * started, it rings the cartera managers (ReadyNotice) once the closing
- * snapshot of the month before arrived. It rings once a month per company
- * (a cache marker), never while the format is a draft, and sends no mail.
- * A new month's notice resolves the company's notices of earlier months
- * that were never sent, and its own when the button sent the month while
- * it rang.
+ * which goes out only by the «Enviar circularización» button. It runs every
+ * day (CobroServiceProvider::schedule). Each day it resolves, for each
+ * company of cobro.circularizacion.companies, the notices of earlier
+ * months: from the 1st the preview and the button belong to the new month.
+ * From the month's business day, for each company whose run of the month
+ * has not started, it rings the cartera managers (ReadyNotice) once the
+ * closing snapshot of the month before arrived. It rings once a month per
+ * company (a cache marker), never while the format is a draft, and sends
+ * no mail; it resolves its own notice when the button sent the month
+ * while it rang.
  */
 final class PrepareCircularizationCommand extends Command
 {
@@ -50,21 +52,21 @@ final class PrepareCircularizationCommand extends Command
     public function handle(RunDefinitions $definitions, RunPlanner $planner, ReadyNotice $notice, ColombianHolidays $holidays): int
     {
         $definition = $definitions->for(RunKind::Circularization);
-
-        if (! $definition->sendsOnSchedule()) {
-            return self::SUCCESS;
-        }
-
         $slot = CircularizationRun::slotOf(CarbonImmutable::now(), $holidays);
         $close = CircularizationRun::closeBefore($slot);
         $only = array_map(fn (mixed $code): string => mb_strtoupper(trim((string) $code)), (array) $this->option('empresa'));
+        $rings = $definition->sendsOnSchedule() && CobroServiceProvider::isCircularizationDue($holidays);
 
         foreach ($definition->companies() as $company) {
             if ($only !== [] && ! in_array($company->value, $only, true)) {
                 continue;
             }
 
-            if ($planner->hasStarted($definition, $company, $slot)) {
+            // Every day: from the 1st the preview and the button belong to
+            // this month, so an earlier month's notice can no longer be sent.
+            $notice->resolveEarlier($company, $slot);
+
+            if (! $rings || $planner->hasStarted($definition, $company, $slot)) {
                 continue;
             }
 
@@ -81,8 +83,6 @@ final class PrepareCircularizationCommand extends Command
             if (! $this->ring($notice, $company, $slot, $close)) {
                 continue;
             }
-
-            $notice->resolveEarlier($company, $slot);
 
             // The button may have sent the month between hasStarted() and
             // the notice; its resolve() then found nothing open to close.

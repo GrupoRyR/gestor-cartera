@@ -21,6 +21,7 @@ return [
         'proximo' => 'Próximo envío',
         'proximo_detalle' => ':fecha a las :hora (hora de Colombia)',
         'proximo_boton' => 'Lista para revisar el :fecha; la envías tú con el botón',
+        'proximo_sin_cierre' => 'Espera la foto del cierre del :cierre; cuando llegue, la revisas y la envías con el botón',
         'pausado' => 'Pausado mientras el envío esté en borrador',
         'corte' => 'Corte de la cartera: :fecha',
         'sin_cierre' => [

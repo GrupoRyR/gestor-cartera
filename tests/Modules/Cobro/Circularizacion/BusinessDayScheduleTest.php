@@ -10,8 +10,6 @@ use App\Modules\Core\Contracts\Data\OutgoingMail;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
 use App\Modules\Core\Contracts\Enums\Role;
 use Carbon\CarbonImmutable;
-use Illuminate\Console\Scheduling\Event as ScheduledEvent;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
 use Tests\Fakes\ContractFakes;
 use Tests\Fakes\FakeCarteraRepository;
@@ -61,14 +59,17 @@ function cobroClosingSnapshot(CompanyCode $company = CompanyCode::SGX): FakeCart
 
 it('reads the business day of the ready notice from cobro.circularizacion.business_day', function () {
     config(['cobro.circularizacion.business_day' => 3]);
-    $event = collect(app(Schedule::class)->events())
-        ->sole(fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'cobro:circularizacion-lista'));
+    CobroPortfolio::closeMonth($this->fakes, 2026, 11, [CompanyCode::SGX]);
+    $analyst = CobroUsers::create(Role::PortfolioAnalyst, email: 'analista@segurex.com');
+    $analyst->companies()->attach(CompanyCode::SGX->value);
 
     $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'America/Bogota'));
-    expect($event->filtersPass($this->app))->toBeFalse();
+    $this->artisan('cobro:circularizacion-lista')->assertSuccessful();
+    $this->fakes->avisos->assertNothingSent();
 
     $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00', 'America/Bogota'));
-    expect($event->filtersPass($this->app))->toBeTrue();
+    $this->artisan('cobro:circularizacion-lista')->assertSuccessful();
+    $this->fakes->avisos->assertSent('cobro.circularizacion', $analyst->id);
 });
 
 it('shows the next 5th business day as the next run', function (string $now, string $next) {
