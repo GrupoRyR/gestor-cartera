@@ -167,6 +167,16 @@ describe('ryr/ui buttons', function () {
         expect($html->count('//button//*[@data-icon="calendar"]/*[local-name()="svg"]'))->toBe(1);
     });
 
+    it('keeps the accessible name a caller gives with aria-label', function (string $template, string $element) {
+        $html = Html::parse((string) $this->blade($template));
+
+        expect($html->text("//{$element}//*[@data-visually-hidden][not(ancestor-or-self::*[@aria-hidden])]"))->toBe('Aprobar la captura 12')
+            ->and($html->one("//{$element}//span[normalize-space()='Aprobar']")->getAttribute('aria-hidden'))->toBe('true');
+    })->with([
+        'button' => ['<x-ui.button icon="check" aria-label="Aprobar la captura 12">Aprobar</x-ui.button>', 'button'],
+        'link-button' => ['<x-ui.link-button href="/ajustes/12" aria-label="Aprobar la captura 12">Aprobar</x-ui.link-button>', 'a'],
+    ]);
+
     it('renders a link-button as a package button link', function () {
         $link = Html::parse((string) $this->blade('<x-ui.link-button href="/cartera" variant="secondary" :external="true">Cartera</x-ui.link-button>'))->one('//a');
 

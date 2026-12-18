@@ -25,8 +25,12 @@
         throw new InvalidArgumentException('A button needs text, even when only its icon is visible.');
     }
 
+    // x-ryr::button drops aria-label unless the button is icon-only, so a caller's
+    // label becomes hidden text and the visible text is hidden from assistive technology.
+    $label = $attributes->get('aria-label');
+
     // Built here: a "}" inside {{ }} on a component tag ends the expression early.
-    $attributes = $attributes->merge([
+    $attributes = $attributes->except('aria-label')->merge([
         'data-variant' => $variant,
         'data-icon-only' => $iconOnly ? 'true' : null,
     ])->class(['ryr-btn--icon' => $iconOnly]);
@@ -36,5 +40,8 @@
     @if (filled($icon))
         <x-ui.icon :name="$icon" />
     @endif
-    <span @if ($iconOnly) data-visually-hidden @endif>{{ $slot }}</span>
+    <span @if ($iconOnly) data-visually-hidden @endif @if (filled($label)) aria-hidden="true" @endif>{{ $slot }}</span>
+    @if (filled($label))
+        <span data-visually-hidden>{{ $label }}</span>
+    @endif
 </x-ryr::button>
