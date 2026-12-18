@@ -216,6 +216,21 @@ Protecciones de `GraphClient`:
 
 **Sale con la foto del cierre, no con la última carga.** El robot corre a las 00:00, 05:00 y 12:00 y fecha cada carga con el día en que corre; la foto real del cierre del mes es la carga de las 00:00 del día 1 del mes siguiente. Core la entrega con `CarteraRepository::closingSnapshot(empresa, año, mes)` y su fecha de corte es el último día del mes. El envío lee de esa foto los saldos y las facturas; los contactos, el estado del cliente y el asesor son los de hoy. El envío guarda la fecha de la foto (`cobro_runs.cutoff_date`), el informe la muestra y cada correo del lote se arma con la misma foto aunque salga minutos después.
 
+**Descuenta los pagos hechos hasta el cierre** (`Circularizacion/PaidByClose.php`). La foto ya no trae los pagos que SAP tenía al tomarla, pero un cliente que paga el último día del mes y cuyo pago SAP aplica después de la foto (el caso de noviembre de 2026) seguiría recibiendo esas facturas. Por eso, con la foto del cierre, la circularización resta a cada factura los pagos de SAP con fecha hasta el último día del mes, sin anular y creados en SAP después de que Core recibió la foto (`Core\Contracts\InvoicePayments::appliedAfterClose`, el lote `recaudos` del robot):
+
+- Solo facturas de SAP (tipo de documento 13). Las notas crédito y los demás documentos quedan igual.
+- Un pago cuenta para una factura cuando coinciden el número de factura y el código del cliente, porque dos series pueden repetir el número.
+- Los pagos de una factura se suman en centavos enteros y se descuentan de sus cuotas (mismo número de documento), de la que vence primero a la última. La cuota que queda en cero sale del correo y la pagada en parte muestra lo que falta. El saldo nunca baja de cero y lo que sobra no pasa a otra factura.
+- La vista previa (conteo y total), el envío guardado y cada correo usan la misma resta: `candidates()` y `notice()` pasan por `PaidByClose`. La vista previa pide los pagos una vez por empresa.
+- El botón recalcula al enviar: un pago que SAP aplica entre la revisión y el envío cambia el correo frente a la vista previa. Es aceptado.
+- Sin la foto del cierre, o con `--con-corte-actual`, no se resta nada: la última carga ya trae los pagos aplicados.
+- Solo moneda local: la cartera lee `JDT1` (`etl/queries/cartera.sql:101`) con «Importe original» y «Saldo» en moneda local (líneas 88 y 100, sin columnas en moneda extranjera), y los pagos vienen en COP (`etl/queries/recaudos.sql:19`). Cuando la cartera traiga la moneda, las facturas en otra moneda no deben restarse; `PaidByClose` lo dice en su comentario.
+
+Límites conocidos:
+
+- «Después de la foto» se mide contra la hora en que Core recibió la foto, no contra la hora en que el robot consultó SAP (hasta unos 30 minutos antes). Un pago creado en SAP en ese hueco no está en la foto ni se resta, así que su factura sale con el saldo de más. Se arregla cuando el robot envíe su hora de extracción con la carga.
+- El envío arma cada correo con `notice()`, que consulta los pagos una vez por cliente (unas 164 consultas en Segurex). Es aceptado.
+
 **Espera la foto del cierre.** Mientras la foto del cierre del mes anterior no llegue para una empresa, el botón queda desactivado con el motivo y no se avisa por la campana; el aviso sale el día en que llega.
 
 - La vista previa (`/cobro/circularizacion`) muestra la circularización del mes, con su fecha de corte, hasta que el botón la envía, también después del quinto día hábil; después muestra la del mes siguiente. Mientras la foto no llegue, usa la última carga y lo avisa.
