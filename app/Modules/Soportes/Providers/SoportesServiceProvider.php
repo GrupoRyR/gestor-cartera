@@ -5,8 +5,10 @@ namespace App\Modules\Soportes\Providers;
 use App\Models\User;
 use App\Modules\Core\Contracts\CurrentCompany;
 use App\Modules\Core\Contracts\Enums\CompanyFeature;
+use App\Modules\Core\Contracts\PaymentReceipts;
 use App\Modules\Soportes\Application\Inbox\VisibleReceipts;
 use App\Modules\Soportes\Http\Policies\ReceiptPolicy;
+use App\Modules\Soportes\Infrastructure\EloquentPaymentReceipts;
 use App\Modules\Soportes\Infrastructure\Models\Receipt;
 use App\Support\Modules\ModuleServiceProvider;
 use App\Support\Navigation\NavItem;
@@ -29,6 +31,11 @@ final class SoportesServiceProvider extends ModuleServiceProvider
      * CompanyFeature::isOffIn()): SDC alone.
      */
     public const string MENU = 'menu:soportes.view';
+
+    protected function registerModule(): void
+    {
+        $this->app->singleton(PaymentReceipts::class, EloquentPaymentReceipts::class);
+    }
 
     protected function bootModule(): void
     {
