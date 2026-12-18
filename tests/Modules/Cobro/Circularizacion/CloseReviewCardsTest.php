@@ -137,7 +137,8 @@ it('lists the supports by the close of clients still in the mail', function () {
 
     cobroCardsPreview()
         ->assertSeeInOrder([
-            'Soportes hasta el cierre sin pago en SAP',
+            'Soportes hasta el cierre por revisar',
+            'Soportes pendientes, o aplicados, a los que no les corresponde un pago de SAP descontado',
             'Cliente Intacto SAS', 'CN0500', '28/11/2026', '5001', Money::format(700_000), 'Pendiente',
         ], false)
         ->assertDontSee('data-receipt="22"', false)
@@ -156,7 +157,7 @@ it('shows no review without the closing snapshot', function () {
     cobroCardsPayments();
     cobroCardsPreview()
         ->assertDontSeeText('Pagadas hasta el cierre, aplicadas después de la foto')
-        ->assertDontSeeText('Soportes hasta el cierre sin pago en SAP');
+        ->assertDontSeeText('Soportes hasta el cierre por revisar');
 });
 
 it('shows no review in the weekly collection', function () {
@@ -165,5 +166,5 @@ it('shows no review in the weekly collection', function () {
 
     cobroCardsPreview(path: '/cobro/semanal?empresa=SGX')
         ->assertDontSeeText('Pagadas hasta el cierre, aplicadas después de la foto')
-        ->assertDontSeeText('Soportes hasta el cierre sin pago en SAP');
+        ->assertDontSeeText('Soportes hasta el cierre por revisar');
 });

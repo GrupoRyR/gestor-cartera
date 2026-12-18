@@ -12,7 +12,9 @@ use App\Modules\Core\Contracts\Data\PaymentReceipt;
  *   closing snapshot, took off an invoice (PaidByClose);
  * - $receipts: the supports dated by the close of clients still in the
  *   circularization whose invoices are still in the mail, or that list no
- *   invoice; SAP may not have applied them yet. Oldest first.
+ *   invoice; pending ones, and applied ones paid in the month of the close
+ *   or applied after it. No SAP payment was subtracted for them. Oldest
+ *   first.
  *
  * Amounts add up in integer cents.
  */
