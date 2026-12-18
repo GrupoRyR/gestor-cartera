@@ -83,11 +83,12 @@ function cobroReviewPayment(string $invoiceNumber, string $clientCode, float $am
 }
 
 /**
- * A support of $client paid on $paidOn for $invoiceNumbers.
+ * A support of $client paid on $paidOn for $invoiceNumbers; an applied one
+ * is reviewed at $reviewedAt, by default at 15:00 the day it was paid.
  *
  * @param  list<string>  $invoiceNumbers
  */
-function cobroReviewReceipt(int $id, ClientDetail $client, string $paidOn, array $invoiceNumbers, float $amount = 100_000, PaymentReceiptStatus $status = PaymentReceiptStatus::Pending): PaymentReceipt
+function cobroReviewReceipt(int $id, ClientDetail $client, string $paidOn, array $invoiceNumbers, float $amount = 100_000, PaymentReceiptStatus $status = PaymentReceiptStatus::Pending, ?string $reviewedAt = null): PaymentReceipt
 {
     return new PaymentReceipt(
         id: $id,
@@ -96,7 +97,7 @@ function cobroReviewReceipt(int $id, ClientDetail $client, string $paidOn, array
         amount: $amount,
         paidAt: CarbonImmutable::parse($paidOn, 'America/Bogota'),
         status: $status,
-        reviewedAt: $status === PaymentReceiptStatus::Applied ? CarbonImmutable::parse($paidOn.' 15:00', 'America/Bogota') : null,
+        reviewedAt: $status === PaymentReceiptStatus::Applied ? CarbonImmutable::parse($reviewedAt ?? $paidOn.' 15:00', 'America/Bogota') : null,
         invoiceNumbers: $invoiceNumbers,
     );
 }
@@ -154,7 +155,7 @@ it('lists the supports by the close whose invoices are still in the mail, oldest
     $this->fakes->paymentReceipts
         // Still in the mail: 5001 is listed, and a support without invoices.
         ->add(CompanyCode::SGX, cobroReviewReceipt(12, $this->intacto, '2026-11-29', ['5001'], 700_000))
-        ->add(CompanyCode::SGX, cobroReviewReceipt(11, $this->parcial, '2026-10-15', [], 50_000, PaymentReceiptStatus::Applied))
+        ->add(CompanyCode::SGX, cobroReviewReceipt(11, $this->parcial, '2026-10-15', [], 50_000))
         // The client left the mail: every invoice was paid.
         ->add(CompanyCode::SGX, cobroReviewReceipt(13, $this->pagado, '2026-11-30', ['2001', '2002']))
         // Its invoice is not in the mail any more.
@@ -171,6 +172,21 @@ it('lists the supports by the close whose invoices are still in the mail, oldest
     expect(array_map(fn (PaymentReceipt $receipt): int => $receipt->id, $review->receipts))->toBe([11, 12])
         ->and($review->receiptCents())->toBe(75_000_000)
         ->and($review->clientName($this->parcial->summary->id))->toBe('Cliente Parcial SAS');
+});
+
+it('lists an applied support only when it is paid in the month of the close or applied after it', function () {
+    $this->fakes->paymentReceipts
+        // Pending, from an earlier month: cartera still has to check it.
+        ->add(CompanyCode::SGX, cobroReviewReceipt(31, $this->intacto, '2026-09-10', ['5001']))
+        // Applied before the close, paid in an earlier month: checked already.
+        ->add(CompanyCode::SGX, cobroReviewReceipt(32, $this->intacto, '2026-10-15', ['5001'], status: PaymentReceiptStatus::Applied))
+        ->add(CompanyCode::SGX, cobroReviewReceipt(33, $this->intacto, '2026-10-28', ['5001'], status: PaymentReceiptStatus::Applied, reviewedAt: '2026-11-30 23:59'))
+        // Applied, paid in the month of the close.
+        ->add(CompanyCode::SGX, cobroReviewReceipt(34, $this->intacto, '2026-11-20', ['5001'], status: PaymentReceiptStatus::Applied))
+        // Applied after the close, paid in an earlier month.
+        ->add(CompanyCode::SGX, cobroReviewReceipt(35, $this->intacto, '2026-10-25', ['5001'], status: PaymentReceiptStatus::Applied, reviewedAt: '2026-12-01 08:00'));
+
+    expect(array_map(fn (PaymentReceipt $receipt): int => $receipt->id, cobroPlannedReview()->receipts))->toBe([31, 35, 34]);
 });
 
 it('keeps the review of the plan read last for each company and close', function () {

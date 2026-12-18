@@ -22,6 +22,7 @@ use App\Modules\Core\Contracts\Data\Invoice;
 use App\Modules\Core\Contracts\Data\PaymentReceipt;
 use App\Modules\Core\Contracts\Enums\ClientStatus;
 use App\Modules\Core\Contracts\Enums\CompanyCode;
+use App\Modules\Core\Contracts\Enums\PaymentReceiptStatus;
 use App\Modules\Core\Contracts\PaymentReceipts;
 use App\Support\Calendar\ColombianHolidays;
 use Carbon\CarbonImmutable;
@@ -341,11 +342,33 @@ final class CircularizationRun implements RunDefinition
 
         $receipts = array_values(array_filter(
             $this->receipts->byClose($company, $close),
-            fn (PaymentReceipt $receipt): bool => isset($planned['mailed'][$receipt->clientId])
+            fn (PaymentReceipt $receipt): bool => self::toCheck($receipt, $close)
+                && isset($planned['mailed'][$receipt->clientId])
                 && ($receipt->invoiceNumbers === [] || array_intersect($receipt->invoiceNumbers, $planned['mailed'][$receipt->clientId]) !== []),
         ));
 
         return new CloseReview($planned['paid'], $receipts, $planned['names']);
+    }
+
+    /**
+     * Whether cartera checks $receipt at $close: a pending one always; an
+     * applied one only when it was paid in the month of the close or applied
+     * after it, so a support applied in an earlier month does not come back
+     * every month. "After the close" starts at 00:00 (Bogotá) of the next
+     * day: Cobro has no contract that gives the time Core received the
+     * closing snapshot, and that day boundary, minutes before the snapshot,
+     * lists a little more rather than less.
+     */
+    private static function toCheck(PaymentReceipt $receipt, CarbonImmutable $close): bool
+    {
+        if ($receipt->status === PaymentReceiptStatus::Pending) {
+            return true;
+        }
+
+        $close = $close->setTimezone(CobroServiceProvider::TIMEZONE);
+
+        return $receipt->paidAt->setTimezone(CobroServiceProvider::TIMEZONE)->format('Y-m') === $close->format('Y-m')
+            || ($receipt->reviewedAt !== null && $receipt->reviewedAt->greaterThanOrEqualTo($close->startOfDay()->addDay()));
     }
 
     private static function closeKey(CompanyCode $company, CarbonImmutable $close): string
