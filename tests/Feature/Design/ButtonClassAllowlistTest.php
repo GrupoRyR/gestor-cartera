@@ -29,13 +29,14 @@ const BUTTON_CLASS_ALLOWLIST = [
 
 /**
  * The attribute string of every <x-ui.button> and <x-ui.link-button> tag in
- * $blade. Tags may span lines, and a quoted value may hold a ">" (=> or ->).
+ * $blade. Tags may span lines, and a quoted value or a {{ }} / {!! !!} echo may
+ * hold a ">" (=> or ->).
  *
  * @return list<string>
  */
 function buttonTagAttributes(string $blade): array
 {
-    preg_match_all('/<x-ui\.(?:link-)?button(?![\w-])((?:[^>"\']|"[^"]*"|\'[^\']*\')*)\/?>/s', $blade, $matches);
+    preg_match_all('/<x-ui\.(?:link-)?button(?![\w-])((?:\{\{.*?\}\}|\{!!.*?!!\}|[^>"\']|"[^"]*"|\'[^\']*\')*)\/?>/s', $blade, $matches);
 
     return $matches[1];
 }
@@ -65,6 +66,7 @@ it('reads button tags that span lines or hold arrows in their values', function 
             class="w-full  px-3"
         >Ir</x-ui.button>
         <x-ui.link-button :href="$url" class="mt-3" />
+        <x-ui.button {{ $attributes->only('form') }} class="w-full">Enviar</x-ui.button>
         <x-ui.button-group class="hidden" />
         <x-ui.button :class="['py-1' => $compact]">Ver</x-ui.button>
         BLADE;
@@ -74,6 +76,7 @@ it('reads button tags that span lines or hold arrows in their values', function 
     expect($tags)->toBe([
         ['classes' => ['w-full', 'px-3'], 'dynamic' => false],
         ['classes' => ['mt-3'], 'dynamic' => false],
+        ['classes' => ['w-full'], 'dynamic' => false],
         ['classes' => [], 'dynamic' => true],
     ]);
 });

@@ -16,6 +16,39 @@ function withOldInput(array $input): void
     request()->setLaravelSession($session);
 }
 
+/**
+ * Declarations of the unlayered app.css rule whose selector is exactly
+ * $selector, whitespace collapsed; empty when there is no such rule.
+ */
+function appCssRule(string $selector): string
+{
+    $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(resource_path('css/app.css')));
+
+    return preg_match('/(?:^|[};\/]) ?'.preg_quote($selector, '/').' \{([^{}]*)\}/', $css, $match) === 1 ? trim($match[1]) : '';
+}
+
+describe('touch targets', function () {
+    it('makes the whole checkbox row a 44 px target, with a mouse too', function () {
+        $html = Html::parse((string) $this->blade('<x-ui.checkbox name="activo" label="Activo" />'));
+
+        // The rules below select these elements: keep the markup and the css in step.
+        $html->one('//*[@data-part="field"]/*[contains(@class,"ryr-check")]/label[contains(@class,"ryr-check__label")]');
+        $html->one('//*[@data-part="field"]/*[contains(@class,"ryr-check")]/input[contains(@class,"ryr-check__input")]');
+
+        expect(appCssRule("[data-part='field'] > .ryr-check > .ryr-check__label"))
+            ->toContain('min-height: var(--spacing-touch);', 'align-self: stretch;', 'display: flex;', 'align-items: center;');
+    });
+
+    it('gives the ryr/ui input and select a 44 px floor', function () {
+        $html = Html::parse((string) $this->blade(
+            '<x-ui.input name="nit" label="NIT" /><x-ui.select name="estado" label="Estado" :options="[\'a\' => \'A\']" />',
+        ));
+
+        expect($html->count('//*[@data-part="control"]/*[self::input or self::select][contains(@class,"ryr-input")]'))->toBe(2)
+            ->and(appCssRule("[data-part='control'] > :is(input, select).ryr-input"))->toContain('min-height: var(--spacing-touch);');
+    });
+});
+
 describe('<x-ui.input>', function () {
     it('labels the input and derives its id from the name', function () {
         $html = Html::parse((string) $this->blade('<x-ui.input name="clientes[0][email]" label="Correo del cliente" type="email" />'));
