@@ -225,11 +225,6 @@
         outline-offset: 2px;
     }
 
-    /* A focused field shows its own ring on the control box (see [data-part='control']). */
-    [data-part='control'] :is(input, select, textarea):focus-visible {
-        outline: none;
-    }
-
     [x-cloak] {
         display: none !important;
     }
@@ -352,30 +347,70 @@ span[data-icon] > svg {
 }
 
 /*
- * Fields: the box around an input (and its prefix and suffix) carries the
- * border and the focus ring. In the utilities layer so these states win over
- * the box's own border-line-strong class.
+ * Fields: ryr/ui draws its own controls (.ryr-input). The boxes it lacks
+ * (inputs with a prefix or suffix, file inputs and <select multiple>) carry
+ * the border and the focus ring here, with the same --ryr-* values, so both
+ * look alike. TODO(ryr-ui): affixes, file inputs and multiple selects.
  */
 @layer utilities {
-    [data-part='control'] {
+    [data-part='control']:not(:has(> .ryr-input)) {
+        overflow: hidden;
+        border: 1.5px solid var(--ryr-field-edge);
+        border-radius: var(--ryr-radius-m);
+        background: var(--ryr-field-bg);
+        transition:
+            border-color var(--ryr-duration-quick) var(--ryr-ease-out),
+            box-shadow var(--ryr-duration-quick) var(--ryr-ease-out);
+
         &:has(:focus-visible) {
-            border-color: var(--color-brand-control);
-            box-shadow: 0 0 0 1px var(--color-brand-control);
+            border-color: var(--ryr-field-focus-border);
+            box-shadow: var(--ryr-field-focus-ring);
+        }
+
+        &:has(:disabled) {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
 
         [data-invalid] > & {
-            border-color: var(--color-status-failure);
+            border-color: var(--ryr-crit);
         }
 
-        [data-invalid] > &:has(:focus-visible) {
-            box-shadow: 0 0 0 1px var(--color-status-failure);
+        @media (prefers-contrast: more) {
+            border-color: var(--ryr-ink);
         }
+    }
+}
+
+/*
+ * The box shows the focus, so the control inside it draws no ring of its own.
+ * Unlayered and above the TODO(M-3) block, so it still holds once that block
+ * and its revert-layer are gone (ryr.css puts an unlayered ring on every
+ * :focus-visible).
+ */
+:root [data-part='control'] :is(input, select, textarea):focus-visible {
+    outline: none;
+}
+
+/* x-ryr::checkbox has no invalid state: an invalid box gets a ring until it takes the focus ring. */
+.ryr-check__input[aria-invalid='true']:not(:focus-visible) {
+    outline: 2px solid var(--ryr-crit);
+    outline-offset: 2px;
+}
+
+/* Our hint and error sit under the checkbox label, as the package's would (box width + column gap). */
+[data-part='field'] > .ryr-check ~ :is([data-part='hint'], [data-part='error']) {
+    padding-inline-start: calc(18px + 10px);
+
+    @media (pointer: coarse) {
+        padding-inline-start: calc(22px + 10px);
     }
 }
 
 @layer components {
     /* A required field marks its label; the required attribute already tells screen readers. */
-    [data-part='field']:has(:required) > label::after {
+    [data-part='field']:has(:required) > label::after,
+    [data-part='field']:has(:required) > .ryr-check > label::after {
         content: ' *' / '';
         color: var(--color-status-failure);
     }

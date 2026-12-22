@@ -1,9 +1,13 @@
 @use('App\Support\Formatting\FieldName')
-@use('App\View\Components\Support\FieldStyle')
+@use('Ryr\Ui\Support\Icons')
 
 {{--
     Labelled <textarea> (C.5). Same id, old input and error rules as
     <x-ui.input>. Extra attributes go to <textarea>.
+
+    Brand 2.0: the long form of ryr/ui (x-ryr::field, x-ryr::label and a bare
+    x-ryr::textarea) with our own hint and error. rows is not a package prop,
+    so it goes to the <textarea> as an attribute (4 by default).
 --}}
 @props([
     'name',
@@ -25,27 +29,27 @@
     $hintId = filled($hint) ? "{$id}-hint" : null;
     $errorId = filled($error) ? "{$id}-error" : null;
     $describedBy = implode(' ', array_filter([$attributes->get('aria-describedby'), $hintId, $errorId]));
+
+    // Built here because a component tag only spreads a bag named $attributes.
+    $attributes = $attributes->except('aria-describedby')->merge([
+        'rows' => (int) $rows,
+        'required' => (bool) $required,
+        'aria-describedby' => $describedBy !== '' ? $describedBy : null,
+    ]);
 @endphp
 
-<div data-part="field" class="{{ FieldStyle::FIELD }}" @if ($errorId) data-invalid @endif>
-    <label for="{{ $id }}" @if ($labelHidden) data-visually-hidden @endif class="{{ FieldStyle::LABEL }}">{{ $label }}</label>
+<x-ryr::field data-part="field" :data-invalid="$errorId ? '' : null">
+    <x-ryr::label :for="$id" :data-visually-hidden="$labelHidden ? '' : null">{{ $label }}</x-ryr::label>
 
-    <div data-part="control" class="flex {{ FieldStyle::CONTROL }}">
-        <textarea {{ $attributes->except('aria-describedby')->merge([
-            'id' => $id,
-            'name' => $name,
-            'rows' => (int) $rows,
-            'required' => (bool) $required,
-            'aria-invalid' => $errorId ? 'true' : null,
-            'aria-describedby' => $describedBy !== '' ? $describedBy : null,
-        ])->class('block w-full min-w-0 resize-y rounded-[10px] px-3 py-2.5 leading-normal '.FieldStyle::TEXT) }}>{{ $value }}</textarea>
+    <div data-part="control">
+        <x-ryr::textarea :name="$name" :value="$value" :id="$id" :error="$errorId ? $error : false" {{ $attributes }} />
     </div>
 
     @if ($hintId)
-        <p id="{{ $hintId }}" data-part="hint" class="{{ FieldStyle::HINT }}">{{ $hint }}</p>
+        <p id="{{ $hintId }}" data-part="hint" class="ryr-hint">{{ $hint }}</p>
     @endif
 
     @if ($errorId)
-        <p id="{{ $errorId }}" data-part="error" class="{{ FieldStyle::ERROR }}">{{ $error }}</p>
+        <p id="{{ $errorId }}" data-part="error" class="ryr-error">{!! Icons::svg('alert', 16) !!}<span>{{ $error }}</span></p>
     @endif
-</div>
+</x-ryr::field>
