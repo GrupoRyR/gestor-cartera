@@ -1,5 +1,5 @@
 @use('App\Support\Formatting\FieldName')
-@use('App\View\Components\Support\FieldStyle')
+@use('Ryr\Ui\Support\Icons')
 
 {{--
     Labelled checkbox (C.5). The id comes from name and value, so every
@@ -10,8 +10,9 @@
     Otherwise the explicit checked applies (null means unchecked). Extra
     attributes go to <input>.
 
-    The whole row is the touch target (44 px high); the box takes the brand
-    control color when checked.
+    Brand 2.0: renders x-ryr::checkbox with our id (FieldName keeps its crc32
+    suffix for values that are not id-safe) and the package error turned off;
+    the hint and the error are ours, so ids and described-by texts stay.
 --}}
 @props(['name', 'label', 'value' => '1', 'checked' => null, 'hint' => null, 'id' => null])
 
@@ -31,25 +32,22 @@
     $hintId = filled($hint) ? "{$id}-hint" : null;
     $errorId = filled($error) ? "{$id}-error" : null;
     $describedBy = implode(' ', array_filter([$attributes->get('aria-describedby'), $hintId, $errorId]));
-@endphp
 
-<div data-part="field" class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 has-disabled:opacity-60 has-disabled:[&_label]:cursor-not-allowed" @if ($errorId) data-invalid @endif>
-    <input {{ $attributes->except('aria-describedby')->merge([
-        'type' => 'checkbox',
-        'id' => $id,
-        'name' => $name,
-        'value' => $value,
-        'checked' => (bool) $checked,
+    // Built here because a component tag only spreads a bag named $attributes.
+    $attributes = $attributes->except('aria-describedby')->merge([
         'aria-invalid' => $errorId ? 'true' : null,
         'aria-describedby' => $describedBy !== '' ? $describedBy : null,
-    ])->class('mt-3 size-5 shrink-0 cursor-pointer rounded accent-brand-control disabled:cursor-not-allowed aria-invalid:outline-2 aria-invalid:outline-offset-2 aria-invalid:outline-status-failure') }}>
-    <label for="{{ $id }}" class="flex min-h-touch cursor-pointer items-center py-2 text-[0.9375rem] leading-snug font-medium text-fg">{{ $label }}</label>
+    ]);
+@endphp
+
+<div data-part="field" class="min-w-0" @if ($errorId) data-invalid @endif>
+    <x-ryr::checkbox :name="$name" :label="$label" :value="$value" :checked="(bool) $checked" :id="$id" :error="false" {{ $attributes }} />
 
     @if ($hintId)
-        <p id="{{ $hintId }}" data-part="hint" class="col-start-2 {{ FieldStyle::HINT }}">{{ $hint }}</p>
+        <p id="{{ $hintId }}" data-part="hint" class="ryr-hint">{{ $hint }}</p>
     @endif
 
     @if ($errorId)
-        <p id="{{ $errorId }}" data-part="error" class="col-start-2 mt-0.5 {{ FieldStyle::ERROR }}">{{ $error }}</p>
+        <p id="{{ $errorId }}" data-part="error" class="ryr-error">{!! Icons::svg('alert', 16) !!}<span>{{ $error }}</span></p>
     @endif
 </div>
